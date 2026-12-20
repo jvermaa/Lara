@@ -11,6 +11,12 @@
 </p>
 
 <p align="center">
+  <a href="https://youtu.be/LNCDzzvKdH8"><img src="Resources/demo-thumb.jpg" alt="Watch the 2-minute demo of Lara on YouTube" width="720"></a>
+  <br>
+  <a href="https://youtu.be/LNCDzzvKdH8"><strong>▶ Watch the 2-minute demo on YouTube</strong></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/jvermaa/Lara/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/jvermaa/Lara/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="macOS 15+" src="https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-required-555555">
