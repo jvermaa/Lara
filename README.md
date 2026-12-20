@@ -35,7 +35,7 @@ Hold **Right Option**, speak, release:
 
 ## Quick start
 
-**You need:** Apple Silicon, macOS 15+, 32 GB RAM (full model), about 30 GB free disk, Xcode command line tools (Swift 6) and CMake.
+**Requirements:** Apple Silicon, macOS 15+, 32 GB RAM (full model), about 30 GB free disk, Xcode command line tools (Swift 6) and CMake.
 
 1. Get the code. Lara must be in a folder named `app/`, with llama.cpp in `vendor/`:
    ```sh
@@ -69,7 +69,7 @@ See the diagram at the top, and [Architecture](https://github.com/jvermaa/Lara/w
 ## Safety
 
 - **Only your command** can cause a send, a payment or a delete. Text on the screen is never an instruction.
-- **Paying, deleting and sending email always ask first.**
+- **Payments, deletes and email sends always ask first.**
 - **Password fields:** Lara never types into them.
 - **Safe mode** only blocks: some apps, read-only web pages, mail as a draft. **Full access** is the default.
 - **Stop:** press **Esc** two times.
