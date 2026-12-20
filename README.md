@@ -11,8 +11,6 @@
 </p>
 
 <p align="center">
-  <a href="https://youtu.be/LNCDzzvKdH8"><img src="Resources/demo-thumb.jpg" alt="Watch the 2-minute demo of Lara on YouTube" width="720"></a>
-  <br>
   <a href="https://youtu.be/LNCDzzvKdH8"><strong>▶ Watch the 2-minute demo on YouTube</strong></a>
 </p>
 
