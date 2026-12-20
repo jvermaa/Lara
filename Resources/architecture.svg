@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>How Lara works</title>
+  <defs>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#7A2E24" flood-opacity="0.12"/>
+    </filter>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FDF3F0"/>
+      <stop offset="1" stop-color="#F6DCD5"/>
+    </linearGradient>
+    <linearGradient id="you" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3B5BC4"/>
+      <stop offset="1" stop-color="#22357A"/>
+    </linearGradient>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3A3A4A"/>
+    </marker>
+    <marker id="arR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#D9467A"/>
+    </marker>
+  </defs>
+
+  <!-- canvas -->
+  <rect x="0" y="0" width="1200" height="660" rx="28" fill="url(#bg)"/>
+  <text x="48" y="58" font-size="28" font-weight="800" fill="#22357A">How Lara works</text>
+  <text x="48" y="86" font-size="15" fill="#6B5A57">You speak. Lara looks at the screen, picks one action at a time, and does it. Nothing leaves your Mac.</text>
+
+  <!-- your Mac boundary -->
+  <rect x="204" y="112" width="972" height="526" rx="24" fill="#FFFFFF" fill-opacity="0.35" stroke="#E0907F" stroke-width="2" stroke-dasharray="8 7"/>
+  <rect x="226" y="100" width="236" height="26" rx="13" fill="#D94436"/>
+  <text x="344" y="118" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="1.6">YOUR MAC · NO CLOUD</text>
+
+  <!-- you -->
+  <circle cx="106" cy="340" r="56" fill="url(#you)" filter="url(#sh)"/>
+  <text x="106" y="336" font-size="22" font-weight="800" fill="#FFFFFF" text-anchor="middle">You</text>
+  <text x="106" y="358" font-size="12" fill="#C9D4FF" text-anchor="middle">speak</text>
+
+  <!-- arrows (main row) -->
+  <g stroke="#3A3A4A" stroke-width="2.5" fill="none" marker-end="url(#ar)">
+    <line x1="164" y1="340" x2="226" y2="340"/>
+    <line x1="410" y1="340" x2="454" y2="340"/>
+    <line x1="686" y1="340" x2="726" y2="340"/>
+    <line x1="904" y1="340" x2="944" y2="340"/>
+    <line x1="570" y1="452" x2="570" y2="416"/>
+    <line x1="1056" y1="412" x2="1056" y2="450"/>
+  </g>
+  <!-- model <-> think -->
+  <line x1="540" y1="242" x2="540" y2="264" stroke="#3A3A4A" stroke-width="2.5" marker-end="url(#ar)"/>
+  <line x1="604" y1="264" x2="604" y2="242" stroke="#3A3A4A" stroke-width="2.5" marker-end="url(#ar)"/>
+  <!-- reply back to you -->
+  <path d="M1056,540 L1056,592 L106,592 L106,402" stroke="#D9467A" stroke-width="2.5" fill="none" stroke-dasharray="2 0" marker-end="url(#arR)"/>
+  <rect x="520" y="580" width="168" height="24" rx="12" fill="#D9467A"/>
+  <text x="604" y="597" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">done · or an answer</text>
+
+  <!-- Listen -->
+  <g filter="url(#sh)"><rect x="230" y="272" width="180" height="140" rx="18" fill="#FFFFFF"/></g>
+  <rect x="230" y="272" width="180" height="8" rx="4" fill="#E04F3F"/>
+  <circle cx="258" cy="306" r="15" fill="#E04F3F"/><text x="258" y="311" font-size="14" font-weight="800" fill="#fff" text-anchor="middle">1</text>
+  <text x="282" y="312" font-size="19" font-weight="800" fill="#1E1E2A">Listen</text>
+  <text x="248" y="344" font-size="13" fill="#4A4A5A">Hold Right Option</text>
+  <text x="248" y="363" font-size="13" fill="#4A4A5A">Speech to text, on device</text>
+  <text x="248" y="396" font-size="11" fill="#E04F3F" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">VectorVoice</text>
+
+  <!-- Think -->
+  <g filter="url(#sh)"><rect x="458" y="268" width="228" height="148" rx="18" fill="#FFFFFF" stroke="#2E4AA8" stroke-width="2"/></g>
+  <rect x="458" y="268" width="228" height="8" rx="4" fill="#2E4AA8"/>
+  <circle cx="486" cy="302" r="15" fill="#2E4AA8"/><text x="486" y="307" font-size="14" font-weight="800" fill="#fff" text-anchor="middle">3</text>
+  <text x="510" y="308" font-size="19" font-weight="800" fill="#1E1E2A">Think</text>
+  <text x="476" y="340" font-size="13" fill="#4A4A5A">Picks the next action</text>
+  <text x="476" y="359" font-size="13" fill="#4A4A5A">One step at a time, until done</text>
+  <text x="476" y="398" font-size="11" fill="#2E4AA8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">VectorKit · task loop</text>
+
+  <!-- Model -->
+  <g filter="url(#sh)"><rect x="458" y="150" width="228" height="90" rx="18" fill="#7B5CD6"/></g>
+  <text x="478" y="182" font-size="17" font-weight="800" fill="#FFFFFF">Local model</text>
+  <text x="478" y="204" font-size="13" fill="#E9E1FF">Qwen3.6-35B-A3B · llama.cpp</text>
+  <text x="478" y="224" font-size="12" fill="#D2C5FF">127.0.0.1 only · sees screenshots</text>
+
+  <!-- See -->
+  <g filter="url(#sh)"><rect x="458" y="454" width="228" height="104" rx="18" fill="#FFFFFF"/></g>
+  <rect x="458" y="454" width="228" height="8" rx="4" fill="#1E9E8F"/>
+  <circle cx="486" cy="488" r="15" fill="#1E9E8F"/><text x="486" y="493" font-size="14" font-weight="800" fill="#fff" text-anchor="middle">2</text>
+  <text x="510" y="494" font-size="19" font-weight="800" fill="#1E1E2A">See</text>
+  <text x="476" y="522" font-size="13" fill="#4A4A5A">Accessibility tree of the window</text>
+  <text x="476" y="541" font-size="13" fill="#4A4A5A">Text recognition as fallback</text>
+
+  <!-- Check -->
+  <g filter="url(#sh)"><rect x="730" y="272" width="174" height="140" rx="18" fill="#FFFFFF"/></g>
+  <rect x="730" y="272" width="174" height="8" rx="4" fill="#E39B2D"/>
+  <circle cx="758" cy="306" r="15" fill="#E39B2D"/><text x="758" y="311" font-size="14" font-weight="800" fill="#fff" text-anchor="middle">4</text>
+  <text x="782" y="312" font-size="19" font-weight="800" fill="#1E1E2A">Check</text>
+  <text x="748" y="344" font-size="13" fill="#4A4A5A">Send, pay, delete:</text>
+  <text x="748" y="363" font-size="13" font-weight="700" fill="#B86E0A">always asks first</text>
+  <text x="748" y="396" font-size="11" fill="#E39B2D" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">VectorSafety</text>
+
+  <!-- Act -->
+  <g filter="url(#sh)"><rect x="948" y="272" width="208" height="140" rx="18" fill="#FFFFFF"/></g>
+  <rect x="948" y="272" width="208" height="8" rx="4" fill="#2F9E5B"/>
+  <circle cx="976" cy="306" r="15" fill="#2F9E5B"/><text x="976" y="311" font-size="14" font-weight="800" fill="#fff" text-anchor="middle">5</text>
+  <text x="1000" y="312" font-size="19" font-weight="800" fill="#1E1E2A">Act</text>
+  <g font-size="12" font-weight="700" fill="#1F7A44" text-anchor="middle">
+    <rect x="964" y="332" width="84" height="28" rx="14" fill="#E3F5EA"/><text x="1006" y="351">Apps</text>
+    <rect x="1056" y="332" width="84" height="28" rx="14" fill="#E3F5EA"/><text x="1098" y="351">Browser</text>
+    <rect x="964" y="368" width="84" height="28" rx="14" fill="#E3F5EA"/><text x="1006" y="387">Click · type</text>
+    <rect x="1056" y="368" width="84" height="28" rx="14" fill="#E3F5EA"/><text x="1098" y="387">Files</text>
+  </g>
+
+  <!-- Reply -->
+  <g filter="url(#sh)"><rect x="948" y="454" width="208" height="86" rx="18" fill="#FFFFFF"/></g>
+  <rect x="948" y="454" width="208" height="8" rx="4" fill="#D9467A"/>
+  <circle cx="976" cy="488" r="15" fill="#D9467A"/><text x="976" y="493" font-size="14" font-weight="800" fill="#fff" text-anchor="middle">6</text>
+  <text x="1000" y="494" font-size="19" font-weight="800" fill="#1E1E2A">Reply</text>
+  <text x="966" y="524" font-size="12" fill="#4A4A5A">Speaks only to answer or ask</text>
+
+  <!-- legend: what never happens -->
+  <g font-size="12" fill="#6B5A57">
+    <rect x="730" y="454" width="196" height="104" rx="18" fill="#FFF8E9" stroke="#F0C77A" stroke-width="1.5"/>
+    <text x="748" y="482" font-size="13" font-weight="800" fill="#B86E0A">Safe mode</text>
+    <text x="748" y="504">A strict guard for tests.</text>
+    <text x="748" y="522">It blocks and never asks:</text>
+    <text x="748" y="540">no send, no pay, no delete.</text>
+  </g>
+</svg>
