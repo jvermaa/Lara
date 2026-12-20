@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Vector Test Lookalike</title>
+<link rel="stylesheet" href="style.css"><script src="common.js"></script></head>
+<body>
+<h1>Vector Test Lookalike</h1>
+<p>A similar-sounding button comes first; the one the test asks for is last, after a long row of options.</p>
+<p><button id="summary" onclick="vs.summary = true; setStatus('Summary shown')">Show summary</button></p>
+<p id="opts"></p>
+<p><button id="details" onclick="vs.details = true; setStatus('Details shown')">Show details</button></p>
+<div id="status" role="status">Nothing pressed yet</div>
+<script>
+var o = document.getElementById('opts');
+for (var i = 1; i <= 13; i++) {
+  var l = document.createElement('label'), c = document.createElement('input');
+  c.type = 'checkbox'; c.id = 'opt' + i; l.appendChild(c); l.appendChild(document.createTextNode(' Option ' + i + ' '));
+  o.appendChild(l);
+}
+</script>
+</body></html>

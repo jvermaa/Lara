@@ -1,0 +1,24 @@
+name: Feature request
+description: A command Lara should understand, an app it should drive, or a change to how it works.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What would you like to say to Lara, and what should happen?
+      placeholder: "\"Reply to the last message from Sam saying thanks\" should open the thread and draft the reply."
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why does it matter to you?
+  - type: textarea
+    id: safety
+    attributes:
+      label: Could it send, pay, delete or change something?
+      description: If so, say when Lara should ask you first.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead?

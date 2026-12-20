@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and offline tests
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        # Lara finds its paths from a folder named app/, so the checkout goes there.
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: app
+
+      - name: Select the newest Xcode
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)"
+          sudo xcode-select -s "$xcode"
+          swift --version
+
+      - name: Cache SwiftPM
+        uses: actions/cache@v4
+        with:
+          path: app/.build
+          key: spm-${{ runner.os }}-${{ hashFiles('app/Package.resolved') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Build
+        run: swift build --disable-index-store
+
+      # Offline tests only. Tests that need the real screen, microphone or model skip themselves unless
+      # VECTOR_LIVE=1 (never set here). The ones skipped below need audio output, speech voices or a downloaded
+      # speech model, which a hosted runner does not have.
+      - name: Test
+        run: >
+          swift test --disable-index-store
+          --skip SystemSpeakerTests
+          --skip ParakeetTranscriberTests
+          --skip GroundingEvalTests
+          --skip testReadSayFile

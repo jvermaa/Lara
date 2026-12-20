@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Lara</string>
+	<key>CFBundleExecutable</key>
+	<string>Vector</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>app.vector.Vector</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Lara</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSHasLocalizedDisplayName</key>
+	<true/>
+	<key>LSMinimumSystemVersion</key>
+	<string>15.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Lara controls apps such as Mail, Calendar, Music and Finder when you ask it to.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Lara reads and creates events when you ask about your calendar.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Lara reads and creates events when you ask about your calendar.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Lara looks up a person's email address when you ask it to write to them. It never changes Contacts.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Lara listens only while you hold the push-to-talk key, and transcribes on this Mac.</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Lara can use on-device speech recognition as a fallback for your spoken commands.</string>
+</dict>
+</plist>

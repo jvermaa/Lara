@@ -1,0 +1,7 @@
+# Code owners are asked to review every pull request that touches their paths.
+
+*                       @jvermaa
+
+# Changes to the safety gate get a second look.
+/Sources/VectorSafety/  @jvermaa
+/Sources/VectorBrowser/BrowserHardGuard.swift  @jvermaa

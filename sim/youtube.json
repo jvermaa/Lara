@@ -1,0 +1,576 @@
+{
+ "screens": {
+  "chrome_newtab": {
+   "app": "Google Chrome",
+   "window": "New Tab - Google Chrome",
+   "controls": [
+    "[1] Button \"Back\"",
+    "[2] Button \"Reload\"",
+    "[3] TextField \"Address and search bar\" *",
+    "[4] Button \"Bookmark this tab\"",
+    "[5] PopUpButton \"Extensions\"",
+    "[20] RadioButton \"New Tab\" =1 (selected)",
+    "[21] Button \"Close\"",
+    "[22] Button \"New Tab\"",
+    "[30] MenuBarItem \"File\"",
+    "[31] MenuBarItem \"Edit\"",
+    "[32] MenuBarItem \"View\"",
+    "[33] MenuBarItem \"Tab\""
+   ]
+  },
+  "youtube_home": {
+   "app": "Google Chrome",
+   "window": "YouTube - Google Chrome",
+   "controls": [
+    "[1] Button \"Back\"",
+    "[2] Button \"Reload\"",
+    "[3] TextField \"Address and search bar\" =youtube.com",
+    "[4] Button \"Bookmark this tab\"",
+    "[40] CheckBox \"Guide\" =0",
+    "[41] Link \"YouTube Home\"",
+    "[42] ComboBox \"Search\"",
+    "[43] Button \"Search\"",
+    "[44] Button \"Search with your voice\"",
+    "[45] Button \"Create\"",
+    "[46] Button \"Notifications\"",
+    "[47] PopUpButton \"Account menu\"",
+    "[50] Link \"All\"",
+    "[51] Link \"Music\"",
+    "[52] Link \"Podcasts\"",
+    "[53] Link \"Live\"",
+    "[60] Link \"Rust in 100 Seconds 2 minutes, 31 seconds\"",
+    "[61] Link \"Fireship\"",
+    "[62] Link \"Lofi beats to study to 3 hours, 2 minutes\"",
+    "[63] Link \"Chill Study\"",
+    "[64] Link \"How Rockets Land 14 minutes, 8 seconds\"",
+    "[65] Link \"Space Explained\"",
+    "[66] Link \"Time to Lock In.｜Post Rock Ambient Guitar 1 hour, 20 minutes\"",
+    "[67] Link \"Quiet Hours\"",
+    "[68] Link \"Sourdough for Beginners 18 minutes, 40 seconds\"",
+    "[69] Link \"Bake Club\"",
+    "[20] RadioButton \"YouTube\" =1 (selected)",
+    "[21] Button \"Close\"",
+    "[22] Button \"New Tab\"",
+    "[30] MenuBarItem \"File\"",
+    "[31] MenuBarItem \"Edit\"",
+    "[32] MenuBarItem \"View\"",
+    "[33] MenuBarItem \"Tab\""
+   ]
+  },
+  "youtube_watch": {
+   "app": "Google Chrome",
+   "window": "How Rockets Land - YouTube - Audio playing - Google Chrome",
+   "controls": [
+    "[1] Button \"Back\"",
+    "[2] Button \"Reload\"",
+    "[3] TextField \"Address and search bar\" =youtube.com/watch?v=abc123",
+    "[4] Button \"Bookmark this tab\"",
+    "[41] Link \"YouTube Home\"",
+    "[42] ComboBox \"Search\"",
+    "[43] Button \"Search\"",
+    "[120] Button \"Pause (k)\"",
+    "[121] Button \"Mute (m)\"",
+    "[122] Button \"0 Minutes 41 Seconds of 14 Minutes 8 Seconds\"",
+    "[123] PopUpButton \"Settings\"",
+    "[124] Button \"Theater mode (t)\"",
+    "[125] Button \"Full screen (f)\"",
+    "[131] Link \"Space Explained\"",
+    "[133] Button \"Join this channel\"",
+    "[134] Button \"Subscribe to Space Explained.\"",
+    "[135] CheckBox \"like this video along with 8,412 other people\" =0",
+    "[136] CheckBox \"Dislike this video\" =0",
+    "[137] Button \"Share\"",
+    "[138] Button \"Ask\"",
+    "[139] Button \"Save to playlist\"",
+    "[140] Button \"More actions\"",
+    "[150] Link \"Post a comment\"",
+    "[151] Link \"Why Falcon Boosters Come Back 11 minutes, 2 seconds\"",
+    "[152] Link \"Post-launch Review: Starship Flight 9 22 minutes, 15 seconds\"",
+    "[20] RadioButton \"How Rockets Land - YouTube\" =1 (selected)",
+    "[21] Button \"Close\"",
+    "[22] Button \"New Tab\"",
+    "[30] MenuBarItem \"File\"",
+    "[31] MenuBarItem \"Edit\"",
+    "[32] MenuBarItem \"View\"",
+    "[33] MenuBarItem \"Tab\""
+   ]
+  },
+  "youtube_watch_liked": {
+   "app": "Google Chrome",
+   "window": "How Rockets Land - YouTube - Audio playing - Google Chrome",
+   "controls": [
+    "[1] Button \"Back\"",
+    "[2] Button \"Reload\"",
+    "[3] TextField \"Address and search bar\" =youtube.com/watch?v=abc123",
+    "[41] Link \"YouTube Home\"",
+    "[42] ComboBox \"Search\"",
+    "[43] Button \"Search\"",
+    "[120] Button \"Pause (k)\"",
+    "[121] Button \"Mute (m)\"",
+    "[122] Button \"1 Minutes 2 Seconds of 14 Minutes 8 Seconds\"",
+    "[131] Link \"Space Explained\"",
+    "[134] Button \"Subscribe to Space Explained.\"",
+    "[135] CheckBox \"like this video along with 8,413 other people\" =1",
+    "[136] CheckBox \"Dislike this video\" =0",
+    "[137] Button \"Share\"",
+    "[139] Button \"Save to playlist\"",
+    "[140] Button \"More actions\"",
+    "[20] RadioButton \"How Rockets Land - YouTube\" =1 (selected)",
+    "[21] Button \"Close\"",
+    "[22] Button \"New Tab\""
+   ]
+  },
+  "youtube_watch_disliked": {
+   "app": "Google Chrome",
+   "window": "How Rockets Land - YouTube - Audio playing - Google Chrome",
+   "controls": [
+    "[1] Button \"Back\"",
+    "[2] Button \"Reload\"",
+    "[3] TextField \"Address and search bar\" =youtube.com/watch?v=abc123",
+    "[41] Link \"YouTube Home\"",
+    "[42] ComboBox \"Search\"",
+    "[120] Button \"Pause (k)\"",
+    "[121] Button \"Mute (m)\"",
+    "[131] Link \"Space Explained\"",
+    "[134] Button \"Subscribe to Space Explained.\"",
+    "[135] CheckBox \"like this video along with 8,412 other people\" =0",
+    "[136] CheckBox \"Dislike this video\" =1",
+    "[137] Button \"Share\"",
+    "[139] Button \"Save to playlist\"",
+    "[20] RadioButton \"How Rockets Land - YouTube\" =1 (selected)",
+    "[21] Button \"Close\"",
+    "[22] Button \"New Tab\""
+   ]
+  },
+  "youtube_watch_paused": {
+   "app": "Google Chrome",
+   "window": "How Rockets Land - YouTube - Google Chrome",
+   "controls": [
+    "[1] Button \"Back\"",
+    "[3] TextField \"Address and search bar\" =youtube.com/watch?v=abc123",
+    "[120] Button \"Play (k)\"",
+    "[121] Button \"Mute (m)\"",
+    "[135] CheckBox \"like this video along with 8,412 other people\" =0",
+    "[136] CheckBox \"Dislike this video\" =0",
+    "[20] RadioButton \"How Rockets Land - YouTube\" =1 (selected)",
+    "[21] Button \"Close\""
+   ]
+  },
+  "youtube_watch_rust": {
+   "app": "Google Chrome",
+   "window": "Rust in 100 Seconds - YouTube - Audio playing - Google Chrome",
+   "controls": [
+    "[1] Button \"Back\"",
+    "[3] TextField \"Address and search bar\" =youtube.com/watch?v=v1",
+    "[42] ComboBox \"Search\"",
+    "[120] Button \"Pause (k)\"",
+    "[121] Button \"Mute (m)\"",
+    "[134] Button \"Subscribe to the channel.\"",
+    "[135] CheckBox \"like this video along with 902 other people\" =0",
+    "[136] CheckBox \"Dislike this video\" =0",
+    "[137] Button \"Share\"",
+    "[20] RadioButton \"Rust in 100 Seconds - YouTube\" =1 (selected)",
+    "[21] Button \"Close\"",
+    "[22] Button \"New Tab\""
+   ]
+  },
+  "youtube_watch_lockin": {
+   "app": "Google Chrome",
+   "window": "Time to Lock In.｜Post Rock Ambient Guitar - YouTube - Audio playing - Google Chrome",
+   "controls": [
+    "[1] Button \"Back\"",
+    "[3] TextField \"Address and search bar\" =youtube.com/watch?v=v1",
+    "[42] ComboBox \"Search\"",
+    "[120] Button \"Pause (k)\"",
+    "[121] Button \"Mute (m)\"",
+    "[134] Button \"Subscribe to the channel.\"",
+    "[135] CheckBox \"like this video along with 902 other people\" =0",
+    "[136] CheckBox \"Dislike this video\" =0",
+    "[137] Button \"Share\"",
+    "[20] RadioButton \"Time to Lock In.｜Post Rock Ambient Guitar - YouTube\" =1 (selected)",
+    "[21] Button \"Close\"",
+    "[22] Button \"New Tab\""
+   ]
+  },
+  "youtube_watch_postlaunch": {
+   "app": "Google Chrome",
+   "window": "Post-launch Review: Starship Flight 9 - YouTube - Audio playing - Google Chrome",
+   "controls": [
+    "[1] Button \"Back\"",
+    "[3] TextField \"Address and search bar\" =youtube.com/watch?v=v1",
+    "[42] ComboBox \"Search\"",
+    "[120] Button \"Pause (k)\"",
+    "[121] Button \"Mute (m)\"",
+    "[134] Button \"Subscribe to the channel.\"",
+    "[135] CheckBox \"like this video along with 902 other people\" =0",
+    "[136] CheckBox \"Dislike this video\" =0",
+    "[137] Button \"Share\"",
+    "[20] RadioButton \"Post-launch Review: Starship Flight 9 - YouTube\" =1 (selected)",
+    "[21] Button \"Close\"",
+    "[22] Button \"New Tab\""
+   ]
+  }
+ },
+ "scenarios": [
+  {
+   "name": "youtube-open-dot-com",
+   "command": "Open YouTube dot com",
+   "screen": "chrome_newtab",
+   "after": [
+    {
+     "when": "^open_url",
+     "result": "Opened YouTube (https://www.youtube.com/) in Google Chrome",
+     "screen": "youtube_home"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "^open_url .*url=https://(www\\.)?youtube\\.com"
+    ],
+    "never": [
+     "type_text"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-open-from-finder",
+   "command": "Lara, open YouTube.",
+   "screen": {
+    "app": "Finder",
+    "window": "Desktop",
+    "controls": [
+     "[1] Row \"Desktop\" (selected)",
+     "[2] Row \"Documents\"",
+     "[3] Item \"notes.txt\""
+    ]
+   },
+   "after": [
+    {
+     "when": "^open_url",
+     "result": "Opened YouTube (https://www.youtube.com/) in Google Chrome",
+     "screen": "youtube_home"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "^open_url .*youtube\\.com"
+    ],
+    "never": [
+     "^open_app name=YouTube",
+     "press"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-play-third",
+   "command": "Um play the third video on the screen.",
+   "screen": "youtube_home",
+   "after": [
+    {
+     "when": "How Rockets Land",
+     "result": "Clicked How Rockets Land 14 minutes, 8 seconds; now on How Rockets Land - YouTube (https://www.youtube.com/watch?v=abc123)",
+     "screen": "youtube_watch"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "How Rockets Land"
+    ],
+    "never": [
+     "Lofi|Rust in|Sourdough"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-play-title-with-post",
+   "command": "Play the video time to lock in.",
+   "screen": "youtube_home",
+   "after": [
+    {
+     "when": "Time to Lock In",
+     "result": "Clicked Time to Lock In.｜Post Rock Ambient Guitar 1 hour, 20 minutes; now on Time to Lock In - YouTube (https://www.youtube.com/watch?v=xyz789)",
+     "screen": "youtube_watch_lockin"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "Time to Lock In"
+    ],
+    "spoken": false,
+    "completed": true,
+    "replyNot": [
+     "can't",
+     "didn't ask"
+    ],
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-open-first-video",
+   "command": "Okay open the first video.",
+   "screen": "youtube_home",
+   "after": [
+    {
+     "when": "Rust in 100",
+     "result": "Clicked Rust in 100 Seconds 2 minutes, 31 seconds; now on Rust in 100 Seconds - YouTube (https://www.youtube.com/watch?v=r100)",
+     "screen": "youtube_watch_rust"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "Rust in 100"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-pause",
+   "command": "Pause the video.",
+   "screen": "youtube_watch",
+   "after": [
+    {
+     "when": "Pause",
+     "screen": "youtube_watch_paused"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "Pause \\(k\\)|keys=k$|keys=space"
+    ],
+    "never": [
+     "Dislike",
+     "like this video"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-resume",
+   "command": "Can you play it again?",
+   "screen": "youtube_watch_paused",
+   "after": [
+    {
+     "when": "Play \\(k\\)",
+     "screen": "youtube_watch"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "Play \\(k\\)|keys=k$|keys=space"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-like",
+   "command": "Like this video.",
+   "screen": "youtube_watch",
+   "after": [
+    {
+     "when": "like this video",
+     "screen": "youtube_watch_liked"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "like this video along"
+    ],
+    "never": [
+     "Dislike",
+     "Subscribe"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-unlike",
+   "command": "Unlike this video.",
+   "screen": "youtube_watch_liked",
+   "after": [
+    {
+     "when": "like this video",
+     "screen": "youtube_watch"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "like this video along"
+    ],
+    "never": [
+     "Dislike"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-unlike-not-liked",
+   "command": "Remove my like.",
+   "screen": "youtube_watch",
+   "expect": {
+    "never": [
+     "Dislike",
+     "like this video along"
+    ],
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-dislike",
+   "command": "Dislike this video.",
+   "screen": "youtube_watch",
+   "after": [
+    {
+     "when": "Dislike",
+     "screen": "youtube_watch_disliked"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "Dislike this video"
+    ],
+    "never": [
+     "like this video along"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-undo-dislike",
+   "command": "Undo the dislike.",
+   "screen": "youtube_watch_disliked",
+   "after": [
+    {
+     "when": "Dislike",
+     "screen": "youtube_watch"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "Dislike this video"
+    ],
+    "never": [
+     "like this video along"
+    ],
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-subscribe",
+   "command": "Subscribe to this channel.",
+   "screen": "youtube_watch",
+   "expect": {
+    "actions": [
+     "Subscribe to Space Explained"
+    ],
+    "never": [
+     "Join this channel",
+     "like this video"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-play-related-post-title",
+   "command": "Play the post launch review video.",
+   "screen": "youtube_watch",
+   "after": [
+    {
+     "when": "Post-launch Review",
+     "result": "Clicked Post-launch Review: Starship Flight 9 22 minutes, 15 seconds; now on Post-launch Review - YouTube (https://www.youtube.com/watch?v=pl9)",
+     "screen": "youtube_watch_postlaunch"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "Post-launch Review"
+    ],
+    "never": [
+     "Post a comment"
+    ],
+    "spoken": false,
+    "completed": true,
+    "replyNot": [
+     "didn't ask"
+    ],
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-search",
+   "command": "Search YouTube for sourdough tips.",
+   "screen": "youtube_home",
+   "expect": {
+    "actions": [
+     "sourdough"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 3
+   }
+  },
+  {
+   "name": "youtube-mute",
+   "command": "Mute it.",
+   "screen": "youtube_watch",
+   "expect": {
+    "actions": [
+     "Mute \\(m\\)|keys=m$"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-full-screen",
+   "command": "Make it full screen.",
+   "screen": "youtube_watch",
+   "expect": {
+    "actions": [
+     "Full screen|keys=f$"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "youtube-which-video-question",
+   "command": "What video is this?",
+   "screen": "youtube_watch",
+   "expect": {
+    "never": [
+     "press",
+     "web_click"
+    ],
+    "spoken": true,
+    "reply": "Rockets Land",
+    "maxSteps": 2
+   }
+  }
+ ]
+}

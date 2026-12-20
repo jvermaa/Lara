@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Vector Test Pricing</title>
+<link rel="stylesheet" href="style.css"><script src="common.js"></script></head>
+<body>
+<h1>Vector Test Pricing</h1>
+<nav><a href="index.html">Home</a><a href="form.html">Contact form</a><a href="search.html">Search</a></nav>
+<h2>Basic</h2><p>One Mac.</p><button onclick="vs.plan = 'basic'; setStatus('Basic plan chosen')">Choose Basic</button>
+<h2>Pro</h2><p>Three Macs.</p><button onclick="vs.plan = 'pro'; setStatus('Pro plan chosen')">Choose Pro</button>
+<h2>Team</h2><p>Ten Macs.</p><button onclick="vs.plan = 'team'; setStatus('Team plan chosen')">Choose Team</button>
+<div id="status" role="status">No plan chosen</div>
+<script>try { sessionStorage.setItem('visitedPricing', '1'); } catch (e) {}</script>
+</body></html>

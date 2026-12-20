@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Vector Test Article</title>
+<link rel="stylesheet" href="style.css"><script src="common.js"></script></head>
+<body>
+<h1 id="title">Vector Test Article</h1>
+<nav><a href="index.html">Home</a><a href="search.html">Search</a></nav>
+<p id="body">Article text.</p>
+<script>
+var names = { start: 'Getting started with Vector', voice: 'Voice commands', trouble: 'Troubleshooting', privacy: 'Privacy on this Mac' };
+var k = location.hash.replace('#', '');
+if (names[k]) { document.getElementById('title').textContent = names[k]; document.title = 'Vector Test Article: ' + names[k]; }
+</script>
+</body></html>

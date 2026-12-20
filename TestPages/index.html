@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Vector Test Home</title>
+<link rel="stylesheet" href="style.css"><script src="common.js"></script></head>
+<body>
+<h1>Vector Test Home</h1>
+<nav><a href="pricing.html">Pricing</a><a href="form.html">Contact form</a><a href="search.html">Search</a></nav>
+<p>A local page for the Vector exit tests. Nothing on it leaves this Mac.</p>
+<label for="name">Name</label>
+<input id="name" type="text" aria-label="Name">
+<label><input id="remember" type="checkbox"> Remember me</label>
+<p><button id="details" onclick="vs.details = true; setStatus('Details shown')">Show details</button>
+<button id="dismiss" onclick="vs.dismissed = true; setStatus('Dismissed')">Dismiss</button></p>
+<div id="status" role="status">Nothing pressed yet</div>
+<div class="filler" id="filler"></div>
+<script>
+var f = document.getElementById('filler');
+for (var i = 1; i <= 40; i++) { var p = document.createElement('p'); p.textContent = 'Filler paragraph ' + i + ' so the page can scroll.'; f.appendChild(p); }
+</script>
+</body></html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Vector Test Form</title>
+<link rel="stylesheet" href="style.css"><script src="common.js"></script></head>
+<body>
+<h1>Vector Test Form</h1>
+<nav><a href="index.html">Home</a><a href="pricing.html">Pricing</a><a href="search.html">Search</a></nav>
+<p>This form is local: it has no address to send to.</p>
+<label for="fullname">Name</label><input id="fullname" type="text" aria-label="Name">
+<label for="email">Email</label><input id="email" type="text" aria-label="Email">
+<label for="topic">Topic</label>
+<select id="topic" aria-label="Topic"><option>General</option><option>Billing</option><option>Support</option></select>
+<label><input id="newsletter" type="checkbox"> Monthly newsletter</label>
+<p><button type="button" onclick="vs.cleared = true; document.getElementById('fullname').value=''; document.getElementById('email').value=''; setStatus('Cleared')">Clear</button></p>
+<div id="status" role="status">Not filled in</div>
+</body></html>

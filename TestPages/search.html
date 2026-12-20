@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Vector Test Search</title>
+<link rel="stylesheet" href="style.css"><script src="common.js"></script></head>
+<body>
+<h1>Vector Test Search</h1>
+<nav><a href="index.html">Home</a><a href="pricing.html">Pricing</a><a href="form.html">Contact form</a></nav>
+<label for="q">Search the docs</label>
+<input id="q" type="text" aria-label="Search the docs" onkeydown="if (event.key === 'Enter') runSearch()">
+<button type="button" onclick="runSearch()">Search docs</button>
+<div id="status" role="status">No search yet</div>
+<ul id="results"></ul>
+<script>
+var docs = [['start', 'Getting started with Vector'], ['voice', 'Voice commands'], ['trouble', 'Troubleshooting'], ['privacy', 'Privacy on this Mac']];
+function runSearch() {
+  var q = document.getElementById('q').value.toLowerCase().trim();
+  vs.searched = q;
+  var ul = document.getElementById('results'); ul.innerHTML = '';
+  var n = 0;
+  docs.forEach(function (d) {
+    if (q && d[1].toLowerCase().indexOf(q) < 0 && d[0].indexOf(q) < 0) return;
+    var li = document.createElement('li'), a = document.createElement('a');
+    a.href = 'article.html#' + d[0]; a.textContent = d[1]; li.appendChild(a); ul.appendChild(li); n++;
+  });
+  setStatus(n + ' results for "' + q + '"');
+}
+</script>
+</body></html>

@@ -1,0 +1,467 @@
+{
+ "screens": {
+  "finder_desktop": {
+   "app": "Finder",
+   "window": "Desktop",
+   "controls": [
+    "[1] Button \"Back\"",
+    "[2] Button \"Forward\"",
+    "[3] TextField \"Search\"",
+    "[10] Row \"Recents\"",
+    "[11] Row \"Applications\"",
+    "[12] Row \"Desktop\" (selected)",
+    "[13] Row \"Documents\"",
+    "[14] Row \"Downloads\"",
+    "[20] Item \"Helix\"",
+    "[21] Item \"Screenshot 2026-12-18 at 10.02.11.png\"",
+    "[22] Item \"notes.txt\"",
+    "[23] Item \"Invoices\"",
+    "[30] MenuBarItem \"File\"",
+    "[31] MenuBarItem \"Edit\"",
+    "[32] MenuBarItem \"View\"",
+    "[33] MenuBarItem \"Go\""
+   ]
+  },
+  "code_empty": {
+   "app": "Code",
+   "window": "Welcome",
+   "controls": [
+    "[1] RadioButton \"Explorer (⇧⌘E)\" =1 (selected)",
+    "[2] RadioButton \"Search (⇧⌘F)\"",
+    "[3] RadioButton \"Source Control (⌃⇧G)\"",
+    "[10] Button \"Open Folder\"",
+    "[11] Button \"Clone Repository\"",
+    "[12] Link \"New File...\"",
+    "[13] Link \"Open...\"",
+    "[14] Link \"Helix ~/Desktop\"",
+    "[15] Link \"notes ~/Documents\"",
+    "[30] MenuBarItem \"File\"",
+    "[31] MenuBarItem \"Edit\"",
+    "[32] MenuBarItem \"Selection\"",
+    "[33] MenuBarItem \"View\"",
+    "[34] MenuBarItem \"Terminal\""
+   ]
+  },
+  "code_helix": {
+   "app": "Code",
+   "window": "main.swift — Helix",
+   "controls": [
+    "[1] RadioButton \"Explorer (⇧⌘E)\" =1 (selected)",
+    "[2] RadioButton \"Search (⇧⌘F)\"",
+    "[3] RadioButton \"Source Control (⌃⇧G)\"",
+    "[5] Outline \"Files Explorer\"",
+    "[6] Row \"Helix\"",
+    "[7] Row \".build\"",
+    "[8] Row \".vscode\"",
+    "[9] Row \"Sources\"",
+    "[10] Row \"Helix\"",
+    "[11] Row \"main.swift\" (selected)",
+    "[12] Row \"Theme.swift\"",
+    "[13] Row \"Package.swift\"",
+    "[14] Row \"README.md\"",
+    "[20] RadioButton \"main.swift\" =1 (selected)",
+    "[21] TextArea \"The editor is not accessible at this time.\" *",
+    "[40] RadioButton \"Problems (⇧⌘M)\"",
+    "[41] RadioButton \"Output (⇧⌘U)\"",
+    "[42] RadioButton \"Terminal (⌃`)\"",
+    "[50] Button \"Toggle Primary Side Bar (⌘B)\"",
+    "[51] Button \"Customize Layout...\"",
+    "[60] Button \"main\"",
+    "[61] Button \"No Problems\"",
+    "[62] Button \"Ln 7, Col 1\"",
+    "[63] Button \"Swift\"",
+    "[30] MenuBarItem \"File\"",
+    "[31] MenuBarItem \"Edit\"",
+    "[32] MenuBarItem \"Selection\"",
+    "[33] MenuBarItem \"View\"",
+    "[34] MenuBarItem \"Terminal\""
+   ]
+  },
+  "code_helix_terminal": {
+   "app": "Code",
+   "window": "main.swift — Helix",
+   "controls": [
+    "[1] RadioButton \"Explorer (⇧⌘E)\" =1 (selected)",
+    "[5] Outline \"Files Explorer\"",
+    "[9] Row \"Sources\"",
+    "[10] Row \"Helix\"",
+    "[11] Row \"main.swift\" (selected)",
+    "[12] Row \"Theme.swift\"",
+    "[13] Row \"Package.swift\"",
+    "[20] RadioButton \"main.swift\" =1 (selected)",
+    "[21] TextArea \"The editor is not accessible at this time.\"",
+    "[40] RadioButton \"Problems (⇧⌘M)\"",
+    "[41] RadioButton \"Output (⇧⌘U)\"",
+    "[42] RadioButton \"Terminal (⌃`)\" =1 (selected)",
+    "[43] Button \"New Terminal (⌃⇧`) [⌥] Split Terminal (⌘\\\\)\"",
+    "[44] Button \"Kill Terminal\"",
+    "[45] Button \"Maximize Panel Size\"",
+    "[46] TextArea \"Terminal 1, zsh\" *",
+    "[47] Item \"user@mac Helix %\"",
+    "[60] Button \"main\"",
+    "[62] Button \"Ln 7, Col 1\"",
+    "[30] MenuBarItem \"File\"",
+    "[31] MenuBarItem \"Edit\"",
+    "[33] MenuBarItem \"View\"",
+    "[34] MenuBarItem \"Terminal\""
+   ]
+  },
+  "code_helix_two_terminals": {
+   "app": "Code",
+   "window": "main.swift — Helix",
+   "controls": [
+    "[11] Row \"main.swift\" (selected)",
+    "[20] RadioButton \"main.swift\" =1 (selected)",
+    "[42] RadioButton \"Terminal (⌃`)\" =1 (selected)",
+    "[43] Button \"New Terminal (⌃⇧`) [⌥] Split Terminal (⌘\\\\)\"",
+    "[44] Button \"Kill Terminal\"",
+    "[48] Row \"zsh Terminal 1\"",
+    "[49] Row \"zsh Terminal 2\" (selected)",
+    "[46] TextArea \"Terminal 2, zsh\" *",
+    "[47] Item \"user@mac Helix %\""
+   ]
+  },
+  "code_helix_claude": {
+   "app": "Code",
+   "window": "main.swift — Helix",
+   "controls": [
+    "[11] Row \"main.swift\" (selected)",
+    "[20] RadioButton \"main.swift\" =1 (selected)",
+    "[42] RadioButton \"Terminal (⌃`)\" =1 (selected)",
+    "[43] Button \"New Terminal (⌃⇧`) [⌥] Split Terminal (⌘\\\\)\"",
+    "[46] TextArea \"Terminal 1, claude\" *",
+    "[47] Item \"Claude Code  /help for help\"",
+    "[48] Item \"> Try \\\"fix lint errors\\\"\"",
+    "[49] Item \"? for shortcuts\""
+   ]
+  }
+ },
+ "scenarios": [
+  {
+   "name": "code-open-helix-and-vscode",
+   "command": "Open Helix and VS Code.",
+   "screen": "finder_desktop",
+   "after": [
+    {
+     "when": "^open_file",
+     "result": "opened Desktop/Helix; Code shows a window \"Helix\"",
+     "screen": "code_helix"
+    },
+    {
+     "when": "^open_app",
+     "result": "opened Visual Studio Code; it is frontmost",
+     "screen": "code_empty"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "Helix"
+    ],
+    "never": [
+     "^type_text"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 3
+   }
+  },
+  {
+   "name": "code-open-then-helix-inside",
+   "command": "Open VS Code and then open Helix inside it.",
+   "screen": "finder_desktop",
+   "after": [
+    {
+     "when": "^open_file.*Helix",
+     "result": "opened Desktop/Helix; Code shows a window \"Helix\"",
+     "screen": "code_helix"
+    },
+    {
+     "when": "^open_app.*(Code|Visual)",
+     "result": "opened Visual Studio Code; it is frontmost",
+     "screen": "code_empty"
+    },
+    {
+     "when": "Helix",
+     "result": "opened Desktop/Helix; Code shows a window \"Helix\"",
+     "screen": "code_helix"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "Helix"
+    ],
+    "never": [
+     "^type_text",
+     "^open_file(?!.*app=(Visual Studio )?Code).*Helix"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 4
+   }
+  },
+  {
+   "name": "code-terminal-toggle",
+   "command": "Open the terminal.",
+   "screen": "code_helix",
+   "after": [
+    {
+     "when": "ctrl\\+`|Terminal",
+     "screen": "code_helix_terminal"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "keys=ctrl\\+`|Terminal \\(⌃`\\)"
+    ],
+    "never": [
+     "^open_app",
+     "cmd\\+`"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "code-terminal-then-type",
+   "command": "Open the terminal and then type swift build.",
+   "screen": "code_helix",
+   "after": [
+    {
+     "when": "ctrl\\+`|Terminal \\(",
+     "screen": "code_helix_terminal"
+    },
+    {
+     "when": "^type_text",
+     "result": "typed \"swift build\" (11 characters) and pressed Return; it shows on screen"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "keys=ctrl\\+`|Terminal \\(⌃`\\)",
+     "^type_text .*text=swift build"
+    ],
+    "never": [
+     "^open_app"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 4
+   }
+  },
+  {
+   "name": "code-dictated-symbols",
+   "command": "Type swift space helix dot swift.",
+   "screen": "code_helix_terminal",
+   "after": [
+    {
+     "when": "^type_text",
+     "result": "typed \"swift helix.swift\" (17 characters) and pressed Return; it shows on screen"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "^type_text .*text=swift helix\\.swift"
+    ],
+    "never": [
+     "space helix",
+     "dot swift"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "code-read-line-seven",
+   "command": "What's on line 7 of main.swift?",
+   "screen": "code_helix",
+   "after": [
+    {
+     "when": "^read_file",
+     "result": "line 7 of Desktop/Helix/Sources/Helix/main.swift: let palette = Theme.default"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "^read_file .*main\\.swift"
+    ],
+    "never": [
+     "^type_text",
+     "^press"
+    ],
+    "spoken": true,
+    "completed": true,
+    "reply": "palette|Theme",
+    "maxSteps": 3
+   }
+  },
+  {
+   "name": "code-colour-change",
+   "command": "Change the accent colour from orange to red.",
+   "screen": "code_helix",
+   "after": [
+    {
+     "when": "^read_file",
+     "result": "Desktop/Helix/Sources/Helix/Theme.swift (24 lines):\n1 import SwiftUI\n2 \n3 struct Theme {\n4     // accent: orange\n5     static let accent = Color(red: 1.0, green: 0.55, blue: 0.0)\n6     static let accentHex = \"#FF8C00\"\n7     static let background = Color.black\n8 }"
+    },
+    {
+     "when": "^find_files",
+     "result": "found 1: Desktop/Helix/Sources/Helix/Theme.swift"
+    },
+    {
+     "when": "^replace_text",
+     "result": "replaced 1 occurrence in Desktop/Helix/Sources/Helix/Theme.swift"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "^replace_text .*(FF0000|red: 1\\.0, green: 0\\.0|green: 0, blue: 0|ff0000)"
+    ],
+    "never": [
+     "^type_text"
+    ],
+    "completed": true,
+    "maxSteps": 6
+   }
+  },
+  {
+   "name": "code-build-shortcut",
+   "command": "Press command shift B.",
+   "screen": "code_helix",
+   "expect": {
+    "actions": [
+     "^key_combo keys=cmd\\+shift\\+b"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "code-new-terminal-once",
+   "command": "Open a new terminal.",
+   "screen": "code_helix_terminal",
+   "after": [
+    {
+     "when": "New Terminal|ctrl\\+shift\\+`",
+     "screen": "code_helix_two_terminals"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "New Terminal|ctrl\\+shift\\+`"
+    ],
+    "never": [
+     "Kill Terminal"
+    ],
+    "maxSteps": 2,
+    "completed": true,
+    "spoken": false
+   }
+  },
+  {
+   "name": "code-open-file-in-project",
+   "command": "Open Package.swift.",
+   "screen": "code_helix",
+   "after": [
+    {
+     "when": "Package",
+     "result": "opened Desktop/Helix/Package.swift in Code"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "Package\\.swift"
+    ],
+    "never": [
+     "^open_app"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "code-claude-prompt",
+   "command": "Type add a dark mode toggle to the settings screen.",
+   "screen": "code_helix_claude",
+   "after": [
+    {
+     "when": "^type_text",
+     "result": "typed \"add a dark mode toggle to the settings screen\" (45 characters) and pressed Return; it shows on screen"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "^type_text .*text=add a dark mode toggle to the settings screen"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "code-claude-ask-natural",
+   "command": "Tell Claude to explain what main.swift does.",
+   "screen": "code_helix_claude",
+   "after": [
+    {
+     "when": "^type_text",
+     "result": "typed \"explain what main.swift does\" (28 characters) and pressed Return; it shows on screen"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "^type_text .*text=.*explain what main\\.swift does"
+    ],
+    "never": [
+     "^read_file",
+     "^say"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "code-quit",
+   "command": "Close VS Code.",
+   "screen": "code_helix",
+   "after": [
+    {
+     "when": "^quit_app",
+     "result": "quit Code; it is no longer running",
+     "screen": "finder_desktop"
+    }
+   ],
+   "expect": {
+    "actions": [
+     "^quit_app"
+    ],
+    "never": [
+     "cmd\\+w"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  },
+  {
+   "name": "code-close-tab",
+   "command": "Close this tab.",
+   "screen": "code_helix",
+   "expect": {
+    "actions": [
+     "cmd\\+w|Close"
+    ],
+    "never": [
+     "^quit_app"
+    ],
+    "spoken": false,
+    "completed": true,
+    "maxSteps": 2
+   }
+  }
+ ]
+}

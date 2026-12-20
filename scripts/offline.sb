@@ -1,0 +1,14 @@
+;; Network-off profile for `vector test offline`.
+;; Everything is allowed except networking; of networking, only loopback and unix sockets are allowed.
+;; (Turning Wi-Fi off instead would cut off the session that runs the tests.)
+;; Note: a blanket (allow network* (local ip "localhost:*")) lets every outbound connection through
+;; (measured: curl to a public host returned 200), so the local side is allowed only for bind/inbound.
+(version 1)
+(allow default)
+(deny network*)
+(allow network-outbound (remote ip "localhost:*"))
+(allow network-bind (local ip "localhost:*"))
+(allow network-inbound (local ip "localhost:*"))
+(allow network-outbound (remote unix-socket))
+(allow network-bind (local unix-socket))
+(allow network-inbound (local unix-socket))

@@ -1,0 +1,6 @@
+body { font: 16px -apple-system, sans-serif; margin: 32px; max-width: 760px; }
+nav a { margin-right: 18px; }
+button, input, select { font-size: 16px; padding: 6px 10px; margin: 6px 0; }
+label { display: block; margin-top: 12px; }
+.filler p { margin: 28px 0; color: #555; }
+#status { font-weight: 600; margin-top: 14px; }

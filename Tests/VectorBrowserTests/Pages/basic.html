@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Vector Browser Test Basic</title>
+<style>
+body{margin:0;padding:24px;font:16px -apple-system,sans-serif}
+.row{margin:12px 0}
+#offscreen{position:absolute;top:3000px;left:20px}
+#covered{position:relative}
+#modal{position:fixed;left:0;top:0;width:100px;height:100px;background:rgba(0,0,0,.0);z-index:9}
+</style></head>
+<body>
+<h1>Vector test page</h1>
+<button id="markerA" title="markerA" style="position:fixed;right:40px;top:40px;width:120px;height:60px;background:#ff00ff;border:0"></button>
+<button id="markerB" title="markerB" style="position:fixed;left:30px;bottom:30px;width:90px;height:50px;background:#ff00ff;border:0"></button>
+<div class="row"><a id="lnk" href="#section2">Go to section two</a> <a id="ext" href="https://example.com/">Example link</a></div>
+<div class="row"><button id="btn" onclick="S.clicks++;S.last='btn';document.title='Vector Browser Test Basic clicked '+S.clicks">Click me</button>
+<button id="dis" disabled>Disabled button</button>
+<button id="aria" aria-label="Close dialog" onclick="S.last='aria'">X</button>
+<div id="divbtn" role="button" tabindex="0" onclick="S.last='divbtn'">Role button</div></div>
+<div class="row"><label for="name">Name</label> <input id="name" type="text" placeholder="Your name" oninput="S.inputs++" onchange="S.changes++"></div>
+<div class="row"><input id="exp" type="text" autocomplete="billing cc-exp" placeholder="MM/YY"></div>
+<div class="row"><input id="pw" type="password" placeholder="Password"></div>
+<div class="row"><input id="search" type="search" placeholder="Search the page" title="Search"></div>
+<div class="row"><textarea id="notes" placeholder="Notes" onchange="S.notesChanged++"></textarea></div>
+<div class="row"><select id="color" aria-label="Colour" onchange="S.color=this.value"><option value="r">Red</option><option value="g">Green</option><option value="b">Blue</option></select></div>
+<div class="row"><label><input id="chk" type="checkbox" onchange="S.checked=this.checked"> Subscribe</label></div>
+<form id="f" action="#" onsubmit="S.submits++;return false"><div class="row"><input id="email" type="text" placeholder="Email"><button id="submit" type="submit">Send form</button></div></form>
+<input id="hid" type="hidden" value="x"><button id="hiddenbtn" style="display:none">Hidden button</button>
+<button id="invisible" style="visibility:hidden">Invisible button</button>
+<div id="covered"><button id="under" onclick="S.last='under'">Covered by overlay</button><div style="position:absolute;inset:0;background:#fff;z-index:5;opacity:.99"></div></div>
+<div style="height:2400px"></div>
+<button id="offscreen" onclick="S.last='offscreen'">Far below button</button>
+<h2 id="section2">Section two</h2>
+<script>
+// State is mirrored into a DOM attribute because Chrome's Apple Events scripts run in an isolated world
+// (they see the DOM but not page variables).
+var S = window.S = new Proxy({clicks:0,last:'',inputs:0,changes:0,notesChanged:0,color:'r',checked:false,submits:0},
+  {set:function(t,k,v){t[k]=v;document.documentElement.setAttribute('data-state',JSON.stringify(t));return true;}});
+S.last='';
+</script>
+</body></html>
