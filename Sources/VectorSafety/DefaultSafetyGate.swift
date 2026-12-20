@@ -50,8 +50,10 @@ public final class DefaultSafetyGate: SafetyGate, @unchecked Sendable {
         self.guardLog = guardLogURL.map { GuardLog(url: $0) } ?? GuardLog.standard()
     }
 
-    /// Unit tests of the soft layer only (internal: not reachable from the app or the CLI).
-    convenience init(softLayerOnlyWith confirmer: Confirmer? = nil, environment: [String: String] = [:], guardLogURL: URL?,
+    /// Unit tests of the soft layer only (internal: not reachable from the app or the CLI). The first argument has no
+    /// default on purpose: with one, `DefaultSafetyGate(environment:guardLogURL:clock:)` resolved to this init inside the
+    /// module (and under `@testable import`) and silently switched the hard guard off.
+    convenience init(softLayerOnlyWith confirmer: Confirmer?, environment: [String: String] = [:], guardLogURL: URL?,
                      clock: @escaping @Sendable () -> TimeInterval) {
         self.init(confirmer: confirmer, environment: environment, guardLogURL: guardLogURL, clock: clock)
         self.softLayerOnly = true

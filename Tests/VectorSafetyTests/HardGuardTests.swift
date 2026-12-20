@@ -56,6 +56,7 @@ final class HardGuardTests: XCTestCase {
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("vsafety-\(UUID().uuidString).jsonl")
         defer { try? FileManager.default.removeItem(at: log) }
         let g = DefaultSafetyGate(environment: [:], guardLogURL: log, clock: { 0 })
+        XCTAssertTrue(g.hardGuardEnabled, "a gate made without a mode follows GuardPolicy, which is Safe mode under XCTest")
         guard case .block(let reason) = g.check(.mailSend, screen: nil) else { return XCTFail() }
         XCTAssertTrue(reason.hasPrefix("hard guard:"))
         // A soft .confirm (Return on a focused risky-labelled non-guard word) cannot be approved: pressing "Reply"? allowed.
@@ -145,13 +146,31 @@ final class HardGuardTests: XCTestCase {
             allowed(.scroll(direction: .down, amount: 3, ref: nil), snap(b, n, [ok]), GuardContext(pageURL: "http://127.0.0.1/"))
         }
         for (b, n) in [("com.apple.mail", "Mail"), ("com.apple.MobileSMS", "Messages"), ("com.tinyspeck.slackmacgap", "Slack"),
-                       ("com.apple.FaceTime", "FaceTime"), ("com.apple.Terminal", "Terminal"), ("com.apple.Wallet", "Wallet"),
-                       ("com.1password.1password", "1Password"), ("com.apple.Notes", "Notes")] {
+                       ("com.apple.FaceTime", "FaceTime"), ("com.apple.Wallet", "Wallet"),
+                       ("com.1password.1password", "1Password")] {
             for a in [Action.press(ref: 1), .setValue(ref: 1, value: "x"), .typeText(text: "x"), .keyCombo(keys: "cmd+a"),
                       .scroll(direction: .down, amount: 1, ref: nil)] {
                 blocked(a, snap(b, n, [ok]))
             }
         }
+        // Terminal and Notes are on the allowlist with their own rules (DECISIONS, safety 2026-12-20): Terminal takes only
+        // a plain `echo` line and no presses; Notes takes input only in "Vector Test", elsewhere it is read and scrolled.
+        let terminal = snap("com.apple.Terminal", "Terminal", [ok])
+        for a in [Action.press(ref: 1), .setValue(ref: 1, value: "x"), .typeText(text: "x"), .typeText(text: "rm -rf ~\n"),
+                  .keyCombo(keys: "cmd+v"), .keyCombo(keys: "return")] {
+            blocked(a, terminal)
+        }
+        allowed(.typeText(text: "echo hello\n"), terminal)
+        allowed(.scroll(direction: .down, amount: 1, ref: nil), terminal)
+        let notes = snap("com.apple.Notes", "Notes", [ok])
+        for c in [nil, GuardContext(container: "Notes")] as [GuardContext?] {
+            for a in [Action.press(ref: 1), .setValue(ref: 1, value: "x"), .typeText(text: "x"), .keyCombo(keys: "cmd+a"),
+                      .keyCombo(keys: "cmd+n")] {
+                blocked(a, notes, c)
+            }
+            allowed(.scroll(direction: .down, amount: 1, ref: nil), notes, c)
+        }
+        allowed(.typeText(text: "x"), notes, GuardContext(container: HardGuard.testContainerName))
         blocked(.scroll(direction: .down, amount: 1, ref: nil), nil)             // frontmost unknown
         allowed(.scroll(direction: .down, amount: 1, ref: nil), snap(nil, "Finder"))   // resolved by name
         allowed(.openApp(name: "Mail"), snap(nil, "Mail"))                        // not raw UI input
@@ -185,13 +204,19 @@ final class HardGuardTests: XCTestCase {
     // 4. browser
     func testNonLocalBrowserReadAndScrollOnly() {
         let remote = GuardContext(pageURL: "https://news.example.com/a")
-        let s = snap(chrome, "Google Chrome", [btn(1, "Read more", role: "Link"), Target(ref: 2, role: "TextField", label: "Comment")])
+        let s = snap(chrome, "Google Chrome", [btn(1, "Read more", role: "Button"), Target(ref: 2, role: "TextField", label: "Comment"),
+                                              btn(3, "Read more", role: "Link"), btn(4, "Sign in", role: "Link"),
+                                              btn(5, "Settings", role: "Link"),
+                                              btn(6, "Story", role: "Link", value: "https://news.example.com/logout")])
         allowed(.scroll(direction: .down, amount: 3, ref: nil), s, remote)
         blocked(.press(ref: 1), s, remote)
         blocked(.typeText(text: "hello"), s, remote)
         blocked(.setValue(ref: 2, value: "hello"), s, remote)
         blocked(.keyCombo(keys: "cmd+l"), s, remote)
         blocked(.press(ref: 1), s, nil)               // unknown page counts as non-local
+        // A plain link is a read-only visit (DECISIONS, safety 2026-12-20); sign-in, account-like or action URLs are not.
+        allowed(.press(ref: 3), s, remote); allowed(.press(ref: 3), s, nil)
+        for r in [4, 5, 6] { blocked(.press(ref: r), s, remote) }
         allowed(.screenshot(path: nil), s, remote); allowed(.say(text: "x"), s, remote)
     }
 
@@ -221,17 +246,19 @@ final class HardGuardTests: XCTestCase {
         func bar(_ v: String, y: Double = 40) -> Target {
             Target(ref: 1, role: "TextField", label: "Address and search bar", value: v, frame: CGRect(x: 0, y: y, width: 800, height: 30))
         }
-        let s = snap(chrome, "Google Chrome", [bar("http://localhost:9/x"), web, btn(2, "Next", role: "Link")])
+        // A button, not a link: a plain link may be followed on any page, so only a button shows which URL was read.
+        let next = btn(2, "Next", role: "Button")
+        let s = snap(chrome, "Google Chrome", [bar("http://localhost:9/x"), web, next])
         allowed(.press(ref: 2), s)
-        blocked(.press(ref: 2), snap(chrome, "Google Chrome", [bar("https://evil.com"), web, btn(2, "Next", role: "Link")]))
+        blocked(.press(ref: 2), snap(chrome, "Google Chrome", [bar("https://evil.com"), web, next]))
         // Review finding 7: a page field labelled "Website URL" (inside the web content) must not make a remote page local.
         let inPage = Target(ref: 1, role: "TextField", label: "Website URL", value: "http://localhost/",
                             frame: CGRect(x: 100, y: 300, width: 300, height: 30))
-        blocked(.press(ref: 2), snap(chrome, "Google Chrome", [inPage, web, btn(2, "Next", role: "Link")]))
+        blocked(.press(ref: 2), snap(chrome, "Google Chrome", [inPage, web, next]))
         blocked(.typeText(text: "x"), snap(chrome, "Google Chrome", [inPage, web]))
         // No frames, no web area, or an unparseable value: not local.
-        blocked(.press(ref: 2), snap(chrome, "Google Chrome", [Target(ref: 1, role: "TextField", label: "Address", value: "http://localhost/"), btn(2, "Next", role: "Link")]))
-        blocked(.press(ref: 2), snap(chrome, "Google Chrome", [bar("not a url at all ::"), web, btn(2, "Next", role: "Link")]))
+        blocked(.press(ref: 2), snap(chrome, "Google Chrome", [Target(ref: 1, role: "TextField", label: "Address", value: "http://localhost/"), next]))
+        blocked(.press(ref: 2), snap(chrome, "Google Chrome", [bar("not a url at all ::"), web, next]))
         // Explicit context beats the snapshot.
         blocked(.press(ref: 2), s, GuardContext(pageURL: "https://evil.com"))
     }
@@ -242,8 +269,10 @@ final class HardGuardTests: XCTestCase {
                  btn(5, "Add to Liked Songs"), btn(6, "Follow"), btn(7, "Create playlist"), btn(8, "Share"), btn(9, "Settings"),
                  btn(10, "Remove from playlist"), btn(11, "Save to Your Library")]
         let s = snap(chrome, "Google Chrome", t)
-        for r in [1, 2, 3, 4] { allowed(.press(ref: r), s, c) }
-        for r in [5, 6, 7, 8, 9, 10, 11] { blocked(.press(ref: r), s, c) }
+        // Only the play controls (DECISIONS, safety 2026-12-20: play/pause/next/previous/shuffle); links such as
+        // "Your Library" or a playlist are not pressed in safe mode.
+        for r in [1, 2] { allowed(.press(ref: r), s, c) }
+        for r in [3, 4, 5, 6, 7, 8, 9, 10, 11] { blocked(.press(ref: r), s, c) }
         blocked(.typeText(text: "song"), s, c)
         // Same label on another site is blocked.
         blocked(.press(ref: 1), s, GuardContext(pageURL: "https://open.spotify.com.evil.com/"))
@@ -264,7 +293,7 @@ final class HardGuardTests: XCTestCase {
     // 6. reasons
     func testEveryBlockReasonStartsWithPrefix() {
         let actions: [Action] = [.mailSend, .keyCombo(keys: "cmd+delete"), .press(ref: 1), .typeText(text: "x"), .scroll(direction: .up, amount: 1, ref: nil)]
-        for a in actions { blocked(a, snap("com.apple.Terminal", "Terminal", [btn(1, "OK")])) }
+        for a in actions { blocked(a, snap("com.tinyspeck.slackmacgap", "Slack", [btn(1, "OK")])) }
     }
 
     // Review safety-actions.md, findings 1 and 2: the guard judges the canonical strokes of the shared parser.

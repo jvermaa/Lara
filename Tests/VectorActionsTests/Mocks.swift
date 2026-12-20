@@ -143,6 +143,9 @@ final class MockAX: AXDriver {
     /// What hit testing reports (nil: the intended element itself with `elementRole`/`elementLabel`, pid 100).
     var hits: [HitInfo]?
     var hitPoints: [CGPoint] = []
+    /// The focused element's text, for the executor's check that typed text arrived (nil: unreadable).
+    var focusedText: String?
+    func focusedValue(pid: pid_t) -> String? { focusedText }
     /// Window titles read in turn (the last one repeats); empty: nil.
     var titles: [String] = []
     var titleReads = 0

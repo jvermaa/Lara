@@ -38,7 +38,10 @@ final class UIActionExecutorTests: XCTestCase {
         let r = await exec.execute(.press(ref: 1), screen: screen)
         XCTAssertTrue(r.ok, r.message)
         XCTAssertEqual(input.events, [.click(CGPoint(x: 120, y: 110))])
-        XCTAssertEqual(ax.hitPoints, [CGPoint(x: 120, y: 110)])
+        // The point is read before the click (the gate judges what is under it); the scroll-into-view check may read
+        // it once more first when the point is on a display.
+        XCTAssertEqual(ax.hitPoints.last, CGPoint(x: 120, y: 110))
+        XCTAssertTrue(ax.hitPoints.allSatisfy { $0 == CGPoint(x: 120, y: 110) }, "\(ax.hitPoints)")
         XCTAssertEqual(gate.postInputs, 1)
     }
 
@@ -161,22 +164,22 @@ final class UIActionExecutorTests: XCTestCase {
         XCTAssertEqual(input.events, [])
     }
 
-    func testTypeTextChunksAndRechecksEachChunk() async {
-        exec.typeChunk = 4
+    func testTypeTextIsGatedBeforeFocusAndBeforeTheKeys() async {
+        // type_text goes out in one post (one character per key event, or a paste over pasteOver characters), so it is
+        // judged once before the app is raised or a field focused, and once more right before the keys.
         let r = await exec.execute(.typeText(text: "abcdefghij"), screen: screen)
         XCTAssertTrue(r.ok, r.message)
-        XCTAssertEqual(input.events, [.type("abcd"), .type("efgh"), .type("ij")])
-        XCTAssertEqual(gate.checks, 3)
-        XCTAssertEqual(gate.postInputs, 3)
+        XCTAssertEqual(input.events, [.type("abcdefghij")])
+        XCTAssertEqual(gate.checks, 2)
+        XCTAssertEqual(gate.postInputs, 1)
     }
 
     func testTypeStopsWhenAnotherAppComesForward() async {
-        exec.typeChunk = 2
         var n = 0
         gate.verdict = { [unowned self] _, _ in n += 1; if n == 2 { self.launcher.frontmostPID = 999 }; return .allow }
         let r = await exec.execute(.typeText(text: "abcdef"), screen: screen)
         XCTAssertTrue(r.isBlocked, r.message)
-        XCTAssertEqual(input.events, [.type("ab")], "nothing typed after the frontmost app changed")
+        XCTAssertEqual(input.events, [], "nothing typed after the frontmost app changed")
     }
 
     func testTypeActivatesSnapshotAppFirst() async {

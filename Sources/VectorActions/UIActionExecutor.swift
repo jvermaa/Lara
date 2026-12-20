@@ -272,6 +272,8 @@ public final class UIActionExecutor: ActionExecutor {
             return "focused \(what), selected all and typed \"\(value)\"" + (readable ? "; it now shows it" : "")
 
         case .typeText(let text):
+            // Judged before anything moves: a blocked, stopped or paused type_text neither raises the app nor focuses a field.
+            try gateCheck(action, fresh(given))
             let pid = try await ensureFront(given)
             let into = ActionContext.saysTypeHere ? nil : await focusTextIfNeeded(pid, given)
             // A trailing newline is the submit: sent as its own Return once the text is seen to have arrived.

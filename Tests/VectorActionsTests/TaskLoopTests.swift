@@ -233,6 +233,9 @@ final class TaskLoopTests: XCTestCase {
         _ = loop([.press(ref: 1), .typeText(text: "hi"), .done(summary: "ok")])
         let input = MockInput(), ax = MockAX()
         ax.pressOK = false
+        // Typed text shows in the focused field, so the executor sees it arrive (unseen typing ends the command).
+        ax.focusedText = ""
+        input.onType = { ax.focusedText = (ax.focusedText ?? "") + $0 }
         let ui = UIActionExecutor(gate: gate, input: input, ax: ax, launcher: MockLauncher())
         let w = watcher!
         let t = TaskLoop(session: session, watcher: w, executor: ui, gate: gate, options: TaskLoop.Options(changeTimeout: 0.01))

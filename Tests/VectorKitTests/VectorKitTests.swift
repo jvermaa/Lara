@@ -28,6 +28,11 @@ final class VectorKitTests: XCTestCase {
         try await a.start()
         let w = a.parts.watcher as! MockWatcher
         w.simulate(ScreenSnapshot(appName: "Other", windowTitle: "W2", targets: [Target(ref: 1, role: "Button", label: "Reload")]))
+        // The push is queued from a task of its own, so it can reach the queue after a first waitForSync: wait up to 3 s.
+        for _ in 0..<150 where s.turns.filter({ $0.kind == .screen }).count < 2 {
+            await a.waitForSync()
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
         await a.waitForSync()
         XCTAssertEqual(s.turns.filter { $0.kind == .screen }.count, 2)
         XCTAssertEqual(s.prefilled, 2)
@@ -42,9 +47,10 @@ final class VectorKitTests: XCTestCase {
         XCTAssertTrue(ex.executed.isEmpty)
         XCTAssertEqual(o.results.last?.needsConfirmation, true)
         XCTAssertFalse(o.completed)
-        // Even after a yes, sending is off: it is saved as a draft instead.
+        // After a yes the action goes to the executor unchanged: MailActions itself saves a draft instead of sending
+        // unless owner mode is on (DECISIONS apps 2026-12-20), and in safe mode the hard guard denies mail_send first.
         let o2 = await a.run(command: "yes")
-        XCTAssertEqual(ex.executed, [.mailSaveDraft])
+        XCTAssertEqual(ex.executed, [.mailSend])
         XCTAssertTrue(o2.completed)
     }
 

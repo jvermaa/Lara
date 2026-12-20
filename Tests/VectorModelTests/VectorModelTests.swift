@@ -15,7 +15,7 @@ final class VectorModelTests: XCTestCase {
 
     func testPrefixHoldsSystemSchemaProfile() {
         let p = ModelPrompt.prefix(profile: "Name: Sam\nCity: Oslo")
-        XCTAssertTrue(p.hasPrefix("<|im_start|>system\nYou operate a Mac"))
+        XCTAssertTrue(p.hasPrefix("<|im_start|>system\nYou are Lara, operating a Mac"))
         XCTAssertTrue(p.hasSuffix("<|im_end|>\n"))
         for name in Action.allNames { XCTAssertTrue(p.contains("\n\(name) {"), "schema lacks \(name)") }
         XCTAssertTrue(p.contains("press {\"ref\":int} - click"))
@@ -23,7 +23,7 @@ final class VectorModelTests: XCTestCase {
         XCTAssertTrue(p.contains("About the user:\nName: Sam\nCity: Oslo<|im_end|>"))
         XCTAssertFalse(ModelPrompt.prefix(profile: "  ").contains("About the user"))
         XCTAssertEqual(p, ModelPrompt.prefix(profile: "Name: Sam\nCity: Oslo"), "prefix must be deterministic")
-        XCTAssertLessThan(p.utf8.count, 4600, "keep the prefix short")
+        XCTAssertLessThan(p.utf8.count, 18000, "keep the prefix short (the rules and specs grew with the structured actions)")
     }
 
     // MARK: log
@@ -112,7 +112,26 @@ final class VectorModelTests: XCTestCase {
             .musicPlayPlaylist(name: "Music"), .mailOpen(query: "invoice"), .mailReply(body: "Thanks, got it."),
             .mailAttach(path: "/tmp/a b.pdf"), .mailSaveDraft, .mailSend, .screenshot(path: nil),
             .screenshot(path: "/tmp/s.png"), .screenRecord(seconds: 5, path: nil), .screenRecord(seconds: 12, path: "/tmp/r.mov"),
-        ]
+            .quitApp(name: "TextEdit"),
+            .calendarAddEvent(EventFields(title: "Lunch", start: "tomorrow at 12", end: "1 hour", allDay: false,
+                                          location: "Cafe", notes: "n", calendar: "Assistant Test")),
+            .calendarEditEvent(title: "Lunch", date: "tomorrow", changes: EventFields(title: "Brunch", start: "11 am")),
+            .calendarDeleteEvent(title: "Brunch", date: nil), .calendarDeleteEvent(title: nil, date: nil),
+            .openURL(url: "https://example.com", browser: "Safari"), .openURL(url: "https://example.com", browser: nil),
+            .mailCompose(to: "Sam", subject: "Hi", body: "Hello"), .mailAddText(text: "PS"),
+            .menu(path: "File > New Note"),
+        ] + (Action.fileNames + Action.webNames).map { name in
+            // Every required argument of the spec, with a value of its kind.
+            var args: [String: JSONValue] = [:]
+            for arg in ActionSpec.named(name)!.args where !arg.optional {
+                switch arg.kind {
+                case .string: args[arg.key] = .string("Desktop/notes.txt")
+                case .int, .ref: args[arg.key] = .int(3)
+                case .oneOf(let v): args[arg.key] = .string(v[0])
+                }
+            }
+            return Action.fileNames.contains(name) ? .file(op: name, arguments: args) : .web(op: name, arguments: args)
+        }
         XCTAssertEqual(Set(samples.map(\.name)), Set(Action.allNames))
         let m = try GBNFMatcher(ActionGrammar.full)
         for a in samples {
@@ -136,7 +155,8 @@ final class VectorModelTests: XCTestCase {
         let spec = ActionSpec.named(a.name)!
         let args = a.arguments
         let pairs = spec.args.compactMap { s -> String? in
-            guard let v = args[s.key] else { return nil }
+            guard var v = args[s.key] else { return nil }
+            if case .bool(let b) = v { v = .string(b ? "true" : "false") }     // the grammar writes a flag as "true"/"false"
             let d = try! JSONEncoder().encode(v)
             return "\"\(s.key)\":" + String(data: d, encoding: .utf8)!
         }
@@ -170,7 +190,9 @@ final class VectorModelTests: XCTestCase {
 
     func testSessionTokensAndResetOffline() async throws {
         var cfg = VectorConfig(repoRoot: root)
-        cfg.resetAtTokens = 2800
+        // The reset point sits a fixed distance past the prefix, so the test does not depend on the prompt's length.
+        let prefixTokens = LlamaSession.estimateTokens(ModelPrompt.prefix(profile: "Name: Sam").utf8.count)
+        cfg.resetAtTokens = prefixTokens + 1200
         cfg.port = 8799                                     // nothing listens here
         let s = LlamaSession(config: cfg, profile: "Name: Sam")
         XCTAssertTrue(s.prefix.contains("Name: Sam"))
@@ -213,7 +235,9 @@ final class VectorModelTests: XCTestCase {
         var big = VectorConfig(repoRoot: root)
         big.port = 8799
         let b = LlamaSession(config: big)
-        let filler = String(repeating: "[1] Button \"A\"\n", count: 1700)                 // about 12,700 estimated tokens
+        let bigPrefix = LlamaSession.estimateTokens(b.prefix.utf8.count)
+        // Fill to about 600 tokens under the reset point (each line is 15 bytes, about 7.5 estimated tokens).
+        let filler = String(repeating: "[1] Button \"A\"\n", count: max(0, (big.resetAtTokens - bigPrefix - 600) * 2 / 15))
         try await b.appendTurn(Turn(role: .user, kind: .screen, text: filler), prefill: false)
         try await b.appendTurn(Turn(role: .user, kind: .command, text: "open the report"), prefill: false)
         try await b.appendTurn(Turn(role: .assistant, kind: .action, text: "{\"name\":\"press\",\"arguments\":{\"ref\":1}}"), prefill: false)
@@ -222,7 +246,7 @@ final class VectorModelTests: XCTestCase {
         XCTAssertTrue(b.needsReset(before: Turn(role: .user, kind: .screen, text: newScreen)))
         try await b.appendTurn(Turn(role: .user, kind: .screen, text: newScreen), prefill: false)
         XCTAssertEqual(b.forcedResetCount, 1)
-        XCTAssertLessThan(b.tokensUsed, 6000)
+        XCTAssertLessThan(b.tokensUsed, bigPrefix + 4000)
         XCTAssertTrue(b.promptText.contains("Command: \"open the report\"\nSteps already taken"))
         XCTAssertTrue(b.promptText.contains("[2] Button \"B\""))
         XCTAssertFalse(b.promptText.contains("[1] Button \"A\""))

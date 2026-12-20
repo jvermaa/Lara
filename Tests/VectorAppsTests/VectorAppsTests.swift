@@ -169,7 +169,8 @@ final class VectorAppsTests: XCTestCase {
                   "https://open.spotify.com.evil.example/", "javascript:alert(1)", "https://example.com"] {
             XCTAssertFalse(MusicActions.spotifyMayNavigate(u), u)
         }
-        XCTAssertEqual(MusicActions.spotifySearchURL("chill mix"), "https://open.spotify.com/search/chill%20mix/playlists")
+        XCTAssertEqual(MusicActions.spotifySearchURL("chill mix"), "https://open.spotify.com/search/chill%20mix")
+        XCTAssertEqual(MusicActions.spotifySearchURL("chill mix", tab: "playlists"), "https://open.spotify.com/search/chill%20mix/playlists")
     }
 
     func testSpotifyPlaylistChoice() {

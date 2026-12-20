@@ -12,7 +12,17 @@ final class VectorCoreTests: XCTestCase {
             .musicPlayPlaylist(name: "Focus"), .mailOpen(query: "invoice"), .mailReply(body: "Thanks"),
             .mailAttach(path: "/tmp/a.txt"), .mailSaveDraft, .mailSend, .screenshot(path: nil),
             .screenRecord(seconds: 5, path: nil),
+            .quitApp(name: "TextEdit"),
+            .calendarAddEvent(EventFields(title: "Lunch", start: "2026-12-22T12:00", end: "1 hour", allDay: false,
+                                          location: "Cafe", notes: "n", calendar: "Assistant Test")),
+            .calendarEditEvent(title: "Lunch", date: "2026-12-22", changes: EventFields(title: "Brunch", start: "11:00")),
+            .calendarDeleteEvent(title: "Brunch", date: nil),
+            .openURL(url: "https://example.com", browser: "Safari"),
+            .mailCompose(to: "sam@example.invalid", subject: "Hi", body: "Hello"), .mailAddText(text: "PS"),
+            .menu(path: "View > Show Sidebar"),
         ]
+        + Action.fileNames.map { Action.file(op: $0, arguments: ["path": .string("Desktop/notes.txt")]) }
+        + Action.webNames.map { Action.web(op: $0, arguments: ["text": .string("Next")]) }
         XCTAssertEqual(Set(all.map(\.name)), Set(Action.allNames))
         for a in all { XCTAssertEqual(try Action.parse(json: a.jsonString), a) }
     }
