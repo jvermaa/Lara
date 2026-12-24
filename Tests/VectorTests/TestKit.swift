@@ -170,6 +170,9 @@ final class FakeMac: InputPoster, AXDriver, AppLauncher, RefResolver, @unchecked
     /// Safari's habit: a value written through accessibility goes into whichever field has focus.
     var writesFollowFocus = false
     var focusStuck = false
+    var clipboard = ""
+    /// Runs once, just as Lara looks at the focused field before typing into it.
+    var onReadFocused: (() -> Void)?
     private var selectAll = false
 
     private static let bundles = ["Safari": "com.apple.Safari", "Google Chrome": "com.google.Chrome", "TextEdit": "com.apple.TextEdit",
@@ -310,8 +313,16 @@ final class FakeMac: InputPoster, AXDriver, AppLauncher, RefResolver, @unchecked
     func scrollToVisible(_ e: AXUIElement) -> Bool { true }
     func paneHeading(pid: pid_t) -> String? { nil }
     func focusedRole(pid: pid_t) -> String? { lock.withLock { focusedIndex.map { elements[$0].role } } }
+    func paste(_ text: String) -> (() -> Void)? {
+        let before = clipboard
+        clipboard = text
+        _ = type(text)
+        return { [self] in clipboard = before }
+    }
     func focusedValue(pid: pid_t) -> String? {
-        lock.withLock { focusedIndex.flatMap { Self.isText(elements[$0].role) ? elements[$0].value ?? "" : nil } }
+        let hook = lock.withLock { let h = onReadFocused; onReadFocused = nil; return h }
+        hook?()
+        return lock.withLock { focusedIndex.flatMap { Self.isText(elements[$0].role) ? elements[$0].value ?? "" : nil } }
     }
 
     // AppLauncher

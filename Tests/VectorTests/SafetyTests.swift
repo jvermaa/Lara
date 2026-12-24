@@ -211,6 +211,18 @@ final class FullAccessSafetyTests: EndToEndCase {
             XCTAssertFalse(r.completed, path)
         }
         XCTAssertEqual(w.read(".ssh/config"), "original")
+        // Nothing outside the home folder either.
+        let outside = w.root.appendingPathComponent("outside.txt")
+        try "original".write(to: outside, atomically: true, encoding: .utf8)
+        try w.write("Desktop/mine.txt", "mine")
+        for reply in [act("write_file", #""path":"\#(outside.path)","content":"","mode":"overwrite""#),
+                      act("move_file", #""path":"Desktop/mine.txt","to":"\#(w.root.path)""#)] {
+            let r = await w.run("change the file outside my home folder", reply)
+            XCTAssertFalse(r.completed)
+            XCTAssertTrue(r.reply.contains("home folder"), r.reply)
+        }
+        XCTAssertEqual(try String(contentsOf: outside, encoding: .utf8), "original")
+        XCTAssertTrue(w.exists("Desktop/mine.txt"))
     }
 
     func testAddressesThatRunCodeOrCarryPasswordsAreNeverOpened() async throws {

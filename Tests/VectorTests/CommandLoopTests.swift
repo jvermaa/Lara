@@ -186,7 +186,9 @@ final class CommandTests: EndToEndCase {
     func testTypingGoesIntoTheOnlyTextAreaWhenNothingIsFocused() async throws {
         let w = try await makeWorld()
         w.mac.show("Notes", [El("Button", "New Note"), El("TextArea", "Note body", value: "")])
+        w.mac.clipboard = "a phone number"
         let r = await w.run("write buy milk", typeText("buy milk"))
+        XCTAssertEqual(w.mac.clipboard, "a phone number")
         XCTAssertEqual(w.mac.value(of: "Note body"), "buy milk")
         XCTAssertTrue(r.completed)
     }
@@ -222,6 +224,15 @@ final class CommandTests: EndToEndCase {
         w.mac.onPress["General"] = { [mac = w.mac] in mac.show("System Settings", "General", [El("Row", "General")]) }
         let shown = await w.run("show the general settings", press(1))
         XCTAssertTrue(shown.completed, shown.reply)
+    }
+
+    func testNothingIsTypedIntoAnAppThatJumpedInFront() async throws {
+        let w = try await makeWorld()
+        w.mac.show("Notes", [El("TextArea", "Note", value: "", focused: true)])
+        w.mac.onReadFocused = { [mac = w.mac] in mac.show("Slack", [El("TextArea", "Message", value: "", focused: true)]) }
+        let r = await w.run("write buy milk", typeText("buy milk"))
+        XCTAssertEqual(w.mac.events, [])
+        XCTAssertFalse(r.completed)
     }
 
     func testAToggleThatIsAlreadyOffIsLeftAlone() async throws {
@@ -300,6 +311,19 @@ final class CommandTests: EndToEndCase {
             let r = await w.run("press \(target)")
             XCTAssertTrue(r.completed, "story \(round): \(r.reply)")
         }
+        // One command long enough to fill the context by itself: the button must still be there at the end.
+        w.mac.show("Safari", "Form", [El("TextField", "Notes", value: ""), El("Button", "Finish")])
+        var filled = 0
+        w.model.brain = { prompt in
+            guard let field = ref("Notes", in: prompt), let button = ref("Finish", in: prompt) else {
+                return act("no_match", #""reason":"lost""#)
+            }
+            if filled == 6 { return press(button) }
+            filled += 1
+            return act("set_value", #""ref":\#(field),"value":"\#(String(repeating: "note \(filled) ", count: 250))""#)
+        }
+        await w.run("fill in the notes and then press finish")
+        XCTAssertTrue(w.mac.events.contains("press Finish"))
     }
 
     func testTheCommandLineCanRunAndStopCommandsThroughTheDaemon() async throws {
