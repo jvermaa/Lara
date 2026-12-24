@@ -1,6 +1,7 @@
 import Foundation
 import VectorCore
 import VectorKit
+import VectorHarness
 import VectorModel
 
 // Hand-rolled argument parsing: no external dependencies, builds offline.

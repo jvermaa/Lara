@@ -14,8 +14,11 @@ var targets: [Target] = [
     .target(name: "VectorKit",
             dependencies: ["VectorCore"] + workstreams.filter { $0 != "VectorOverlay" }.map { Target.Dependency(stringLiteral: $0) },
             swiftSettings: v5),
-    .testTarget(name: "VectorKitTests", dependencies: ["VectorKit"], swiftSettings: v5),
-    .executableTarget(name: "vector", dependencies: ["VectorKit", "VectorCore", "VectorModel"],
+    .testTarget(name: "VectorKitTests", dependencies: ["VectorKit", "VectorHarness"], swiftSettings: v5),
+    // Exit-test suites, sim and fixtures: for the command-line tool and tests, never linked into the app.
+    .target(name: "VectorHarness", dependencies: ["VectorKit", "VectorCore", "VectorApps", "VectorModel", "VectorSafety"],
+            swiftSettings: v5),
+    .executableTarget(name: "vector", dependencies: ["VectorKit", "VectorHarness", "VectorCore", "VectorModel"],
                       swiftSettings: v5),
     .executableTarget(name: "VectorApp", dependencies: ["VectorKit", "VectorCore", "VectorOverlay", "VectorVoice",
                                                         "VectorActions", "VectorScreen", "VectorModel"],
