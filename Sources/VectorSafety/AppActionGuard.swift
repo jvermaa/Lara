@@ -218,36 +218,24 @@ extension HardGuard {
         }
     }
 
-    /// Words in a URL path that make a GET more than a read-only visit.
-    static let urlActionWords: Set<String> = ["logout", "signout", "unsubscribe", "checkout", "purchase", "buy", "pay",
-                                              "payment", "payments", "delete", "remove", "cancel", "billing", "subscribe",
-                                              "premium", "upgrade", "account", "settings", "password"]
+    static let urlActionWords = WebVisit.actionWords
 
-    /// A read-only visit: http(s) only, a real host, no user or password in the URL, no action-looking path.
+    /// A read-only visit (`WebVisit`), after refusing an empty URL and spaces or control characters.
     public static func urlVisitRule(_ raw: String) -> String? {
         let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return deny("no URL given") }
         if t.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) }) {
             return deny("the URL has spaces or control characters")
         }
-        guard let c = URLComponents(string: t), let scheme = c.scheme?.lowercased() else {
-            return deny("cannot read the URL \"\(t)\"")
+        switch WebVisit.refusal(t, refusingAtInHost: true) {
+        case nil: return nil
+        case .unreadable: return deny("cannot read the URL \"\(t)\"")
+        case .scheme(let scheme): return deny("only http and https pages may be opened, not \(scheme):")
+        case .noHost: return deny("the URL has no host")
+        case .userInfo: return deny("URLs carrying a user name or password are not opened")
+        case .actionWord(let w): return deny("the URL looks like an action (\"\(w)\"), not a visit")
+        case .signInOrOut: return deny("the URL is a sign-in or sign-out page")
         }
-        guard scheme == "http" || scheme == "https" else { return deny("only http and https pages may be opened, not \(scheme):") }
-        guard let host = c.host, !host.isEmpty else { return deny("the URL has no host") }
-        if c.user != nil || c.password != nil || (c.percentEncodedHost ?? "").contains("@") {
-            return deny("URLs carrying a user name or password are not opened")
-        }
-        let isSpotifySearch = host.lowercased() == "open.spotify.com" && c.path.lowercased().hasPrefix("/search/")
-        if !isSpotifySearch {
-            let words = SafetyPolicy.tokens(c.path + " " + (c.query ?? ""))
-            if let w = words.first(where: urlActionWords.contains) { return deny("the URL looks like an action (\"\(w)\"), not a visit") }
-            if words.contains("log") || words.contains("sign"),
-               words.contains("out") || words.contains("in") || words.contains("up") {
-                return deny("the URL is a sign-in or sign-out page")
-            }
-        }
-        return nil
     }
 
     /// Spotify web player controls that may be pressed in safe mode: play/pause/next/previous/shuffle and a track's or

@@ -409,17 +409,7 @@ public final class WebActions: ActionExecutor {
         return BrowserKind.allCases.first { $0.bundleID == id } ?? .safari
     }
 
-    // Mirror of the safety module's rules (VectorBrowser depends only on VectorCore).
-
-    static func words(_ s: String) -> [String] {
-        var spaced = "", prevLower = false
-        for ch in s {
-            if ch.isUppercase && prevLower { spaced.append(" ") }
-            prevLower = ch.isLowercase || ch.isNumber
-            spaced.append(ch)
-        }
-        return spaced.lowercased().split { !($0.isLetter || $0.isNumber) }.map(String.init)
-    }
+    static func words(_ s: String) -> [String] { WebVisit.words(s) }
 
     static let actionWords: Set<String> = [
         "send", "submit", "pay", "buy", "purchase", "order", "checkout", "subscribe", "post", "publish", "share", "delete",
@@ -427,10 +417,6 @@ public final class WebActions: ActionExecutor {
         "upgrade", "premium", "download", "install", "accept", "agree", "follow", "like", "donate", "cart", "billing",
         "account", "password", "settings", "payment", "payments",
     ]
-
-    static let urlWords: Set<String> = ["logout", "signout", "unsubscribe", "checkout", "purchase", "buy", "pay", "payment",
-                                        "payments", "delete", "remove", "cancel", "billing", "subscribe", "premium", "upgrade",
-                                        "account", "settings", "password"]
 
     /// The submit/buy/sign-in-like word in a link's text, if any.
     static func riskyWord(_ label: String) -> String? {
@@ -441,21 +427,17 @@ public final class WebActions: ActionExecutor {
         return nil
     }
 
-    /// A read-only visit: http(s), a real host, no user/password, no action-looking path (as HardGuard.urlVisitRule).
+    /// Why this URL is not a read-only visit (`WebVisit`), or nil. HardGuard.urlVisitRule also checks whitespace.
     static func visitRule(_ raw: String) -> String? {
         func deny(_ s: String) -> String { "hard guard: " + s }
-        guard let c = URLComponents(string: raw), let scheme = c.scheme?.lowercased() else { return deny("cannot read the URL") }
-        guard scheme == "http" || scheme == "https" else { return deny("only http and https pages may be opened") }
-        guard let host = c.host, !host.isEmpty else { return deny("the URL has no host") }
-        if c.user != nil || c.password != nil { return deny("URLs carrying a user name or password are not opened") }
-        if host.lowercased() == "open.spotify.com" && c.path.lowercased().hasPrefix("/search/") { return nil }
-        let w = words(c.path + " " + (c.query ?? ""))
-        if let x = w.first(where: urlWords.contains) {
-            return deny("the URL looks like an action (\"\(x)\"), not a visit")
+        switch WebVisit.refusal(raw) {
+        case nil: return nil
+        case .unreadable: return deny("cannot read the URL")
+        case .scheme: return deny("only http and https pages may be opened")
+        case .noHost: return deny("the URL has no host")
+        case .userInfo: return deny("URLs carrying a user name or password are not opened")
+        case .actionWord(let x): return deny("the URL looks like an action (\"\(x)\"), not a visit")
+        case .signInOrOut: return deny("the URL is a sign-in or sign-out page")
         }
-        if (w.contains("log") || w.contains("sign")) && (w.contains("in") || w.contains("out") || w.contains("up")) {
-            return deny("the URL is a sign-in or sign-out page")
-        }
-        return nil
     }
 }
