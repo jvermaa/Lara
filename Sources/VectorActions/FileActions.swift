@@ -208,12 +208,6 @@ public final class FileActionExecutor: ActionExecutor {
         readRule = { p in GuardPolicy.hardGuardOn ? FileRules.read(p) : nil }
     }
 
-    /// File actions that never change the screen: the loop need not wait for a screen change after them.
-    public static func isOffScreen(_ a: Action) -> Bool {
-        if case .file(let op, _) = a { return !["reveal_file", "open_file"].contains(op) }
-        return false
-    }
-
     public func canExecute(_ action: Action) -> Bool {
         if case .file = action { return true }
         return false
@@ -375,7 +369,6 @@ public final class FileActionExecutor: ActionExecutor {
         return (e, d.boolValue)
     }
     private func say(_ u: URL) -> String { places.spoken(u) }
-    private func kindWord(_ u: URL) -> String { exists(u).1 ? "folder" : "file" }
 
     /// An existing item: the path as given, else a close name in its folder (case, punctuation and extension
     /// ignored, then a unique prefix / contains match). A bare name is also looked for in Finder's front folder and
