@@ -54,7 +54,7 @@ struct StepRules {
         switch action {
         case .done(let s):
             // After a key or press the reply says what was pressed, not what the model guesses it led to.
-            let reply = spoken ?? results.last.flatMap(Assistant.pressedReply) ?? (s.isEmpty ? nil : s)
+            let reply = spoken ?? results.last.flatMap(PlainReply.pressedReply) ?? (s.isEmpty ? nil : s)
             return .finish(Ending(spoken: reply, completed: results.isEmpty || results.contains(where: \.ok), answers: true))
         case .noMatch(let reason):
             if partlyRead, results.isEmpty {
@@ -82,13 +82,13 @@ struct StepRules {
         // "Open a new terminal" is one press of New Terminal, even when the screen changed after it.
         if case .press(let ref) = action, let done = pressedNew.first(where: {
             $0.ref == ref || $0.label.caseInsensitiveCompare(screen?.target(ref: ref)?.label ?? "") == .orderedSame
-        }), !Assistant.asksForSeveral(command) {
+        }), !CommandText.asksForSeveral(command) {
             let reply = spoken ?? "Pressed \(done.label.components(separatedBy: " (").first ?? done.label)."
             return .finish(Ending(note: "repeat of a \"new\" press; stopping", spoken: reply, completed: true))
         }
         // "Open the terminal and then type ls": the first step is done first, unless the screen shows it done.
         if steps == 1, results.isEmpty, !firstStepAsked, case .typeText = action,
-           let first = Assistant.stepBeforeTyping(command) {
+           let first = CommandText.stepBeforeTyping(command) {
             firstStepAsked = true
             return .askAgain(Retry(note: "asked for the first step (\(first)) before typing",
                                    tell: "not done: the command asks to \(first) first. "
@@ -96,8 +96,8 @@ struct StepRules {
         }
         // Only the first part of the screen is read and the press is on a control the command does not name: read
         // the rest before pressing ("click the disabled button" pressed Chrome's "Move" from the toolbar).
-        if partlyRead, results.isEmpty, let label = Assistant.clickLabel(action, screen),
-           !Assistant.names(command, label) {
+        if partlyRead, results.isEmpty, let label = CommandText.clickLabel(action, screen),
+           !CommandText.names(command, label) {
             return .askAgain(Retry(note: "read the rest of the screen before pressing \"\(label)\"",
                                    tell: "not done: the rest of the screen is above. Choose again from the whole screen.",
                                    readRest: true))
@@ -109,7 +109,7 @@ struct StepRules {
     /// like button that reads =0).
     func alreadyOff(_ action: Action, screen: ScreenSnapshot?) -> Ending? {
         guard case .press(let ref) = action, let t = screen?.target(ref: ref), t.value == "0",
-              Assistant.asksOff(command) else { return nil }
+              CommandText.asksOff(command) else { return nil }
         let what = t.label.isEmpty ? t.role : "\"\(t.label)\""
         return Ending(note: "toggle already off", spoken: "\(what.prefix(1).uppercased() + what.dropFirst()) is already off.",
                       refusal: "not pressed: \(what) is already off")
@@ -121,7 +121,7 @@ struct StepRules {
     /// tried in order: in the app the command names when it names one, then without one.
     func folderAttempts(after r: ActionResult, of action: Action) -> (name: String, actions: [Action])? {
         guard !r.ok, case .openApp(let name) = action, r.message.hasPrefix("no app called") else { return nil }
-        let rest = Assistant.otherWords(command, without: name)
+        let rest = CommandText.otherWords(command, without: name)
         let apps: [String?] = rest.isEmpty ? [nil] : [rest, nil]
         return (name, apps.map { app in
             var args: [String: JSONValue] = ["path": .string(name)]
@@ -163,7 +163,7 @@ struct StepRules {
     func finishesOnOwnCheck(_ action: Action, result r: ActionResult, steps: Int, reply rawText: String) -> Bool {
         guard steps == 1, r.ok, rawText.contains("\"final\":true"), Action.selfChecking.contains(action.name) else { return false }
         if case .web = action, !r.message.contains("; now on ") { return false }
-        return !Assistant.asksForMore(command)
+        return !CommandText.asksForMore(command)
     }
 
     /// A key, press or scroll after which the same app moved on (another window or tab, controls came or went: a
@@ -186,6 +186,6 @@ struct StepRules {
         failures += 1
         guard failures > maxRetries else { return nil }
         return Ending(note: "gave up after \(failures) failed actions",
-                      spoken: Assistant.stuckReply("after \(failures) failed tries", results: results))
+                      spoken: PlainReply.stuckReply("after \(failures) failed tries", results: results))
     }
 }

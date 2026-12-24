@@ -154,4 +154,55 @@ public enum PlainReply {
         return ["what", "what's", "whats", "why", "how", "how's", "where", "where's", "when", "who", "who's", "whose", "which",
                 "is", "are", "am", "can", "could", "does", "do", "did", "will", "would", "should", "was", "were", "has", "have"].contains(first)
     }
+
+    // MARK: Replies the assistant composes itself
+
+    /// "I stopped after 8 steps without finishing. Done so far: …. Where it got stuck: …"
+    static func stuckReply(_ when: String, results: [ActionResult]) -> String {
+        func say(_ r: ActionResult) -> String {
+            let s = (r.spoken ?? r.message).trimmingCharacters(in: CharacterSet(charactersIn: " .\n"))
+            return s.count > 120 ? String(s.prefix(117)) + "..." : s
+        }
+        var out = "I stopped \(when) without finishing."
+        let done = results.filter(\.ok)
+        if done.isEmpty { out += " Nothing was done yet." }
+        else { out += " Done so far: " + done.suffix(3).map(say).joined(separator: "; ") + "." }
+        if let f = results.last(where: { !$0.ok }) { out += " Where it got stuck: " + say(f) + "." }
+        return out
+    }
+
+    /// "pressed shift+cmd+b" -> "Pressed ⇧⌘B."; "pressed Preview Documentation (accessibility press)" -> "Pressed
+    /// Preview Documentation.". Nil for anything that is not a plain key or press.
+    static func pressedReply(_ r: ActionResult) -> String? {
+        guard r.ok else { return nil }
+        switch r.action {
+        case .keyCombo:
+            guard r.message.hasPrefix("pressed ") else { return nil }
+            let sym = ["fn": "fn ", "ctrl": "⌃", "alt": "⌥", "shift": "⇧", "cmd": "⌘"]
+            let combos = r.message.dropFirst(8).components(separatedBy: ", ").map { c -> String in
+                let p = c.components(separatedBy: "+")
+                guard p.count > 1, let key = p.last, !key.isEmpty else { return c.count == 1 ? c.uppercased() : c }
+                return p.dropLast().map { sym[$0] ?? $0 }.joined() + (key.count == 1 ? key.uppercased() : key)
+            }
+            return "Pressed " + combos.joined(separator: ", ") + "."
+        case .press:
+            guard r.message.hasPrefix("pressed ") || r.message.hasPrefix("selected ") else { return nil }
+            // "pressed Button "Pause (k)" [167] (accessibility press)" -> "Pressed "Pause"." : no role, no ref.
+            let plain = r.message.replacingOccurrences(of: #"^(\w+) \w+ (?=")"#, with: "$1 ", options: .regularExpression)
+                .replacingOccurrences(of: #"\s*\[\d+\]"#, with: "", options: .regularExpression)
+            return sentence(plain)
+        default:
+            return nil
+        }
+    }
+
+    /// An executor's Result as a short sentence: "Opened YouTube (https://www.youtube.com/) in Google Chrome" ->
+    /// "Opened YouTube in Google Chrome."
+    static func sentence(_ message: String) -> String {
+        var s = message.replacingOccurrences(of: #"\s*\([^()]*\)"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if let f = s.first { s = f.uppercased() + s.dropFirst() }
+        if let l = s.last, !".!?".contains(l) { s += "." }
+        return s
+    }
 }
