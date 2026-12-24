@@ -25,6 +25,12 @@ public final class WebActions: ActionExecutor {
 
     public init() {}
 
+    // The outside world: which browser is up, and how it is talked to. Tests replace these.
+    public var makeRunner: (BrowserKind) -> AppleEventScriptRunner = { AppleEventScriptRunner(kind: $0) }
+    public var frontBrowser: () -> BrowserKind? = { BrowserKind.frontmost() }
+    public var isRunning: (BrowserKind) -> Bool = { !NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).isEmpty }
+    public var activate: (BrowserKind) -> Void = { NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).first?.activate() }
+
     public func canExecute(_ action: Action) -> Bool {
         switch action {
         case .openURL, .web: return true
@@ -48,11 +54,11 @@ public final class WebActions: ActionExecutor {
     private func openURL(_ raw: String, browser: String?) async -> (Bool, String) {
         let url = Self.normalize(raw)
         if BrowserHardGuard.isEnabled, BrowserHardGuard.classify(url: url) != .local, let why = Self.visitRule(url) { return (false, why) }
-        let kind = Self.kind(named: browser) ?? BrowserKind.frontmost() ?? last ?? Self.defaultBrowser()
+        let kind = Self.kind(named: browser) ?? frontBrowser() ?? last ?? Self.defaultBrowser()
         last = kind
-        let runner = AppleEventScriptRunner(kind: kind)
+        let runner = makeRunner(kind)
         do {
-            if NSRunningApplication.runningApplications(withBundleIdentifier: kind.bundleID).isEmpty {
+            if !isRunning(kind) {
                 guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: kind.bundleID), let u = URL(string: url) else {
                     return (false, "\(kind.appName) is not installed")
                 }
@@ -78,11 +84,11 @@ public final class WebActions: ActionExecutor {
     // MARK: - web_
 
     private func web(_ op: String, _ a: [String: JSONValue]) async -> (Bool, String) {
-        guard let kind = BrowserKind.frontmost() ?? last ?? Self.runningBrowser() else {
+        guard let kind = frontBrowser() ?? last ?? Self.runningBrowser() else {
             return (false, "no Safari or Chrome window is open")
         }
         last = kind
-        let runner = AppleEventScriptRunner(kind: kind)
+        let runner = makeRunner(kind)
         // A busy page can hold the first Apple event past the short limit: ask once more, longer, before saying no window.
         var info = await tabInfo(runner)
         if info == nil { info = await tabInfo(runner, timeout: 4) }
@@ -357,10 +363,6 @@ public final class WebActions: ActionExecutor {
             } else if Date().timeIntervalSince(t0) > 2 { return p }   // no page JavaScript: the URL is enough
         }
         return seen
-    }
-
-    private func activate(_ kind: BrowserKind) {
-        NSRunningApplication.runningApplications(withBundleIdentifier: kind.bundleID).first?.activate()
     }
 
     // MARK: - Helpers

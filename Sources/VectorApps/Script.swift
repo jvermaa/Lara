@@ -7,6 +7,8 @@ import VectorCore
 public struct ScriptRunner: Sendable {
     public var timeout: TimeInterval
     public init(timeout: TimeInterval = 20) { self.timeout = timeout }
+    /// Answers instead of `osascript` when set (tests stand in for Mail and Music with it).
+    public var stub: (@Sendable (_ source: String, _ args: [String]) throws -> String)?
 
     public struct Output: Sendable {
         public var stdout: String
@@ -28,8 +30,9 @@ public struct ScriptRunner: Sendable {
 
     public func runRaw(_ source: String, args: [String] = [], language: String = "AppleScript",
                        timeout: TimeInterval? = nil) throws -> Output {
-        try Self.runProcess("/usr/bin/osascript", ["-l", language, "-"] + args, stdin: source,
-                            timeout: timeout ?? self.timeout)
+        if let stub { return Output(stdout: try stub(source, args), stderr: "", status: 0, seconds: 0) }
+        return try Self.runProcess("/usr/bin/osascript", ["-l", language, "-"] + args, stdin: source,
+                                   timeout: timeout ?? self.timeout)
     }
 
     /// Run any executable with a timeout; used for osascript and screencapture.

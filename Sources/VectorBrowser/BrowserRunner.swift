@@ -258,6 +258,8 @@ public final class AppleEventScriptRunner: BrowserScriptRunner, @unchecked Senda
     public let kind: BrowserKind
     /// If set, scripts run in the window with this id instead of the front window.
     public var windowID: Int?
+    /// Answers instead of the browser when set (tests): handler name and its arguments as text.
+    public var stub: ((_ handler: String, _ args: [String]) throws -> String)?
     /// No Apple event is ever waited on longer than this, whatever the caller asks for (seconds).
     public static let maxHardStop: TimeInterval = 5
     /// After this many abandoned (never returned) calls are still stuck, new calls fail at once instead of piling up threads.
@@ -309,6 +311,7 @@ public final class AppleEventScriptRunner: BrowserScriptRunner, @unchecked Senda
     /// that never returns blocks nobody: the caller is released by a watchdog after `hardStop` seconds, and the
     /// abandoned thread is only counted (later calls fail fast once `maxStuck` of them are stuck).
     private func send(_ handler: String, _ params: [NSAppleEventDescriptor], hardStop: TimeInterval) async throws -> String {
+        if let stub { return try stub(handler, params.map { $0.stringValue ?? "" }) }
         if stuckCalls >= Self.maxStuck { throw VectorError.timeout("\(kind.appName) is not answering (\(stuckCalls) Apple events stuck)") }
         let kind = self.kind
         return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<String, Error>) in
