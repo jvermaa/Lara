@@ -1,10 +1,6 @@
 import Foundation
 import VectorCore
 
-public enum VectorModelInfo {
-    public static let name = "VectorModel"
-}
-
 /// The model side of the core loop: one server, one session.
 ///
 ///     let model = ModelRuntime(config: .fromEnvironment(), profile: "Name: ...")

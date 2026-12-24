@@ -165,11 +165,6 @@ public final class MicCapture: AudioCapture, @unchecked Sendable {
 
     public static var permission: AVAuthorizationStatus { AVCaptureDevice.authorizationStatus(for: .audio) }
 
-    /// Shows the system prompt if the user has not decided yet. Never called from tests.
-    public static func requestPermission() async -> Bool {
-        await AVCaptureDevice.requestAccess(for: .audio)
-    }
-
     /// Build the input node, tap and converter and prepare the engine without starting the microphone.
     public func prewarm() throws {
         guard Self.permission == .authorized else {

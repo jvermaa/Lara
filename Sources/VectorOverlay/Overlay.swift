@@ -26,9 +26,8 @@ public struct OverlayOptions: Sendable {
 /// thread), so `willAct(frame:)` never delays the action it announces. Rects are in AX / Quartz global
 /// coordinates (top-left origin of the primary display), as found in `Target.frame`.
 ///
-/// The main thread must run a run loop for anything to appear: true in an app (`NSApplication.run`), in a
-/// CLI with an `async` top-level `main.swift` (the Swift runtime drains the main queue with CFRunLoopRun),
-/// or in a synchronous CLI that calls `OverlayHost.runMain { ... }`.
+/// The main thread must run a run loop for anything to appear: true in an app (`NSApplication.run`) and in a
+/// CLI with an `async` top-level `main.swift` (the Swift runtime drains the main queue with CFRunLoopRun).
 public final class Overlay: @unchecked Sendable {
     public static let shared = Overlay()
 
@@ -85,13 +84,6 @@ public final class Overlay: @unchecked Sendable {
 
     /// Remove every highlight and circle now.
     public func clearShapes() { onMain { r in r.clearShapes() } }
-
-    /// Suspends until all shapes are gone (or `timeout` passes). A CLI calls this before exiting
-    /// so a circle is seen for its full hold time.
-    public func waitUntilIdle(timeout: TimeInterval = 10) async {
-        let end = Date().addingTimeInterval(timeout)
-        while !isIdle && Date() < end { try? await Task.sleep(nanoseconds: 50_000_000) }
-    }
 
     // MARK: HUD
 
@@ -185,28 +177,6 @@ public enum OverlayHost {
         }
         if Thread.isMainThread { MainActor.assumeIsolated(work) }
         else { DispatchQueue.main.async { MainActor.assumeIsolated(work) } }
-    }
-
-    /// For a CLI whose main thread would otherwise block: runs `body` off the main thread while the main
-    /// thread runs AppKit, waits for overlays to finish (at most `drainTimeout` s), then exits with `body`'s code.
-    /// Call from the main thread of `main.swift`; never returns.
-    public static func runMain(drainTimeout: TimeInterval = 5, _ body: @escaping @Sendable () async -> Int32) -> Never {
-        precondition(Thread.isMainThread, "OverlayHost.runMain must be called on the main thread")
-        guard hasWindowServer else {
-            let sem = DispatchSemaphore(value: 0)
-            nonisolated(unsafe) var code: Int32 = 0
-            Task.detached { code = await body(); sem.signal() }
-            sem.wait()
-            exit(code)
-        }
-        prepare()
-        Task.detached {
-            let code = await body()
-            await Overlay.shared.waitUntilIdle(timeout: drainTimeout)
-            exit(code)
-        }
-        MainActor.assumeIsolated { NSApplication.shared.run() }
-        exit(0)
     }
 }
 

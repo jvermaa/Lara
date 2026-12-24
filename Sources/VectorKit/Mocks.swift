@@ -123,17 +123,6 @@ public final class MockExecutor: ActionExecutor, @unchecked Sendable {
     }
 }
 
-/// Tries each executor in turn. (VectorActions' own composite replaces this when it is wired in.)
-public final class ChainExecutor: ActionExecutor {
-    public let executors: [ActionExecutor]
-    public init(_ executors: [ActionExecutor]) { self.executors = executors }
-    public func canExecute(_ action: Action) -> Bool { executors.contains { $0.canExecute(action) } }
-    public func execute(_ action: Action, screen: ScreenSnapshot?) async -> ActionResult {
-        for e in executors where e.canExecute(action) { return await e.execute(action, screen: screen) }
-        return ActionResult(action: action, ok: false, message: "no executor handles \(action.name)")
-    }
-}
-
 /// Minimal gate: asks for confirmation on send, blocks secure fields, answers prompts from a fixed value.
 public final class SimpleGate: SafetyGate, @unchecked Sendable {
     public var isStopped = false

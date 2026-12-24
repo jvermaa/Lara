@@ -78,9 +78,6 @@ public final class BrowserTargetSource: TargetSource {
         self.runner = runner ?? AppleEventScriptRunner(kind: kind)
     }
 
-    /// Picks Safari or Chrome, whichever is frontmost (Safari if neither).
-    public static func forFrontmostBrowser() -> BrowserTargetSource { BrowserTargetSource(kind: BrowserKind.frontmost() ?? .safari) }
-
     public func snapshot() async throws -> ScreenSnapshot {
         let t0 = Date()
         let raw: String

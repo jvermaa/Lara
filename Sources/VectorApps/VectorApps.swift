@@ -3,10 +3,6 @@ import EventKit
 import CoreGraphics
 import VectorCore
 
-public enum VectorAppsInfo {
-    public static let name = "VectorApps"
-}
-
 /// All app actions behind one executor: calendar, music, mail, capture.
 /// Chain it with the UI executor: `canExecute` is true only for the app-action cases.
 public final class AppActions: ActionExecutor {

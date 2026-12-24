@@ -3,7 +3,6 @@ import Foundation
 public enum ModelTier: String, Codable, Sendable { case full, lite }
 
 public enum VectorError: Error, CustomStringConvertible, Sendable {
-    case notImplemented(String)
     case badAction(String)
     case modelNotFound(String)
     case serverFailed(String)
@@ -14,7 +13,6 @@ public enum VectorError: Error, CustomStringConvertible, Sendable {
 
     public var description: String {
         switch self {
-        case .notImplemented(let s): return "not implemented: \(s)"
         case .badAction(let s): return "bad action: \(s)"
         case .modelNotFound(let s): return "model not found: \(s)"
         case .serverFailed(let s): return "model server failed: \(s)"

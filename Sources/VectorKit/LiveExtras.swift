@@ -109,7 +109,6 @@ final class BrowserBridge: ActionExecutor, @unchecked Sendable {
     private let lock = NSLock()
     /// Below this many accessibility targets a browser window counts as "too little".
     var thinScreen = Int(ProcessInfo.processInfo.environment["VECTOR_BROWSER_THIN"] ?? "") ?? 8
-    private(set) var scans = 0
 
     init(gate: SafetyGate) { self.gate = gate }
 
@@ -132,7 +131,7 @@ final class BrowserBridge: ActionExecutor, @unchecked Sendable {
         guard snap.truncated || snap.targets.count < thinScreen else { return [] }
         let (source, _) = pair(kind)
         guard let page = try? await source.snapshot() else { return [] }
-        lock.lock(); lastKind = kind; scans += 1; lock.unlock()
+        lock.lock(); lastKind = kind; lock.unlock()
         return page.targets
     }
 
