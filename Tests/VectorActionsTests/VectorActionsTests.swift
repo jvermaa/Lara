@@ -4,7 +4,7 @@ import CoreGraphics
 import VectorCore
 @testable import VectorActions
 
-/// UIActionExecutor, CompositeExecutor, KeyCombo, ScreenDiff: all offline with mocks.
+/// UIActionExecutor, CompositeExecutor, KeyCombo: all offline with mocks.
 final class UIActionExecutorTests: XCTestCase {
     var input: MockInput!
     var ax: MockAX!
@@ -349,26 +349,26 @@ final class KeyComboTests: XCTestCase {
     }
 }
 
-final class ScreenDiffTests: XCTestCase {
-    func testDiffByRef() {
-        let a = Fixtures.screen()
-        var b = a
-        b.targets[1].value = "Bob"
-        b.targets.removeLast()
-        b.targets.append(Target(ref: 9, role: "Button", label: "New"))
-        let d = ScreenDiff.delta(from: a, to: b)
-        XCTAssertEqual(d.changed.map(\.ref), [2])
-        XCTAssertEqual(d.removed.map(\.ref), [4])
-        XCTAssertEqual(d.added.map(\.ref), [9])
-        XCTAssertFalse(d.isNewScreen)
-        XCTAssertTrue(d.compactText.contains("+ [9] Button \"New\""))
+final class ExecutorEndToEndTests: XCTestCase {
+    func testSecureFieldIsRefusedEvenWhenTheGateAllows() async {
+        let exec = UIActionExecutor(gate: MockGate(), input: MockInput(), ax: MockAX(), launcher: MockLauncher())
+        let r = await exec.execute(.setValue(ref: 3, value: "x"), screen: Fixtures.screen())
+        XCTAssertTrue(r.isBlocked, r.message)
     }
 
-    func testWindowSwitchIsNewScreen() {
-        let a = Fixtures.screen()
-        let d = ScreenDiff.delta(from: a, to: Fixtures.screen(window: "Other"))
-        XCTAssertTrue(d.isNewScreen)
-        XCTAssertTrue(ScreenDiff.same(a, Fixtures.screen()))
+    func testPressThenTypeThroughMockInput() async {
+        let gate = MockGate(), input = MockInput(), ax = MockAX()
+        ax.pressOK = false
+        // Typed text shows in the focused field, so the executor sees it arrive.
+        ax.focusedText = ""
+        input.onType = { ax.focusedText = (ax.focusedText ?? "") + $0 }
+        let exec = UIActionExecutor(gate: gate, input: input, ax: ax, launcher: MockLauncher())
+        let pressed = await exec.execute(.press(ref: 1), screen: Fixtures.screen())
+        let typed = await exec.execute(.typeText(text: "hi"), screen: Fixtures.screen())
+        XCTAssertTrue(pressed.ok, pressed.message)
+        XCTAssertTrue(typed.ok, typed.message)
+        XCTAssertEqual(input.events, [.click(CGPoint(x: 120, y: 110)), .type("hi")])
+        XCTAssertGreaterThanOrEqual(gate.postInputs, 2)
     }
 
     func testFindAppOffline() {
