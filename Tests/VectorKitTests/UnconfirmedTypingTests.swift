@@ -28,15 +28,30 @@ final class UnconfirmedTypingTests: XCTestCase {
         func resume() {}
     }
 
+    /// A reply the model marked final, which lets a first action that checked itself end the command as completed.
+    final class FinalSession: ModelSession, @unchecked Sendable {
+        let prefix = "p", tokensUsed = 0, contextLimit = 16384, needsReset = false
+        private(set) var completions = 0
+        func warmUp() async throws -> StageTimings { StageTimings() }
+        func appendTurn(_ turn: Turn, prefill: Bool) async throws {}
+        func complete(grammar: String?, maxTokens: Int) async throws -> Completion {
+            completions += 1
+            return Completion(action: .typeText(text: "reset password"),
+                              rawText: #"{"name":"type_text","arguments":{"text":"reset password"},"final":true}"#,
+                              timings: StageTimings())
+        }
+        func reset() async throws {}
+    }
+
     // Words PlainReply would otherwise turn into a refusal ("I never touch password or payment fields.").
     let unseen = "I typed \"reset password\" but couldn't confirm it appeared."
 
     private func assistant(_ executor: TypingExecutor, gate: SafetyGate = SimpleGate(),
-                           script: [Action]) -> Assistant {
+                           script: [Action] = [], session: ModelSession? = nil) -> Assistant {
         let log = TimelineLogger(url: FileManager.default.temporaryDirectory
             .appendingPathComponent("vk-\(UUID().uuidString).jsonl"))
         let a = Assistant(config: .fromEnvironment(),
-                          parts: AssistantParts(session: MockSession(script: script), watcher: MockWatcher(.mockDemo),
+                          parts: AssistantParts(session: session ?? MockSession(script: script), watcher: MockWatcher(.mockDemo),
                                                 executor: executor, safety: gate, logger: log))
         a.changeTimeout = 0.02
         return a
@@ -76,6 +91,19 @@ final class UnconfirmedTypingTests: XCTestCase {
         XCTAssertEqual(ex.executed, [.typeText(text: "reset password")])
         XCTAssertFalse(o.completed)
         XCTAssertEqual(PlainReply.text(for: o), unseen)
+    }
+
+    func testAFinalReplyDoesNotMakeUnconfirmedTypingCompleted() async throws {
+        let ex = TypingExecutor(unseen), s = FinalSession()
+        let a = assistant(ex, session: s)
+        try await a.start()
+        let o = await a.run(command: "write reset password")
+        XCTAssertEqual(ex.executed.count, 1)
+        XCTAssertEqual(s.completions, 1)
+        XCTAssertFalse(o.completed)
+        XCTAssertFalse(o.timeline.ok ?? true)
+        XCTAssertEqual(PlainReply.text(for: o), unseen)
+        XCTAssertTrue(PlainReply.worthSaying(o))
     }
 
     func testConfirmedTypingGoesOn() async throws {
