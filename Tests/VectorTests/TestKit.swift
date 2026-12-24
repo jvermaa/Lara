@@ -167,6 +167,9 @@ final class FakeMac: InputPoster, AXDriver, AppLauncher, RefResolver, @unchecked
     /// What is really under the pointer, when it is not the control that was aimed at (the layout moved).
     var underPointer: HitInfo?
     var documentPath: String?
+    /// Safari's habit: a value written through accessibility goes into whichever field has focus.
+    var writesFollowFocus = false
+    var focusStuck = false
     private var selectAll = false
 
     private static let bundles = ["Safari": "com.apple.Safari", "Google Chrome": "com.google.Chrome", "TextEdit": "com.apple.TextEdit",
@@ -225,7 +228,7 @@ final class FakeMac: InputPoster, AXDriver, AppLauncher, RefResolver, @unchecked
         changed()
     }
     private static func isText(_ role: String) -> Bool { role.contains("Text") || role.contains("Field") }
-    private func setFocus(_ i: Int) { for j in elements.indices { elements[j].focused = j == i } }
+    private func setFocus(_ i: Int) { if focusStuck { return }; for j in elements.indices { elements[j].focused = j == i } }
     private var focusedIndex: Int? { elements.firstIndex { $0.focused } }
 
     // RefResolver
@@ -279,7 +282,8 @@ final class FakeMac: InputPoster, AXDriver, AppLauncher, RefResolver, @unchecked
     func open(_ e: AXUIElement) -> Bool { false }
     func setValue(_ e: AXUIElement, _ value: String) -> Bool {
         lock.withLock {
-            guard let i = element(e) else { return false }
+            guard var i = element(e) else { return false }
+            if writesFollowFocus, let f = focusedIndex { i = f }
             elements[i].value = value; record("set \(elements[i].label) to \(value)"); changed(); return true
         }
     }

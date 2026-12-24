@@ -10,11 +10,11 @@
 set -uo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BUNDLE="$APP_DIR/.build-shared/out/Products/Debug/VectorVoiceTests.xctest"
+BUNDLE="$APP_DIR/.build-shared/out/Products/Debug/VectorTests.xctest"
 cd "$APP_DIR"
 
 if [[ ! -d "$BUNDLE" || "${1:-}" == "--build" ]]; then
-  echo "[listen] building the voice test bundle (one-time, a few minutes)..." >&2
+  echo "[listen] building the test bundle (one-time, a few minutes)..." >&2
   swift build --build-path .build-shared --disable-index-store -j 4 --build-tests >/dev/null 2>&1
   [[ -d "$BUNDLE" ]] || { echo "[listen] FAIL: build did not produce $BUNDLE" >&2; exit 1; }
 fi
@@ -23,7 +23,7 @@ codesign -v "$BUNDLE" >/dev/null 2>&1 || codesign -s - -f "$BUNDLE" >/dev/null 2
   || { echo "[listen] FAIL: cannot sign $BUNDLE" >&2; exit 1; }
 
 # Only the [listen] lines and a crash/failure line reach the terminal; xctest's own chatter is dropped.
-VECTOR_VOICE_MANUAL=1 xcrun xctest -XCTest VectorVoiceTests.LivePushToTalkTests/testManualHoldToTalk "$BUNDLE" 2>&1 \
+VECTOR_VOICE_MANUAL=1 xcrun xctest -XCTest VectorTests.LivePushToTalkTests/testManualHoldToTalk "$BUNDLE" 2>&1 \
   | grep --line-buffered -E '^\[listen\]|error:|Fatal|crash|couldn.t be loaded'
 status=${PIPESTATUS[0]}
 exit "$status"

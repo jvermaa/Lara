@@ -191,6 +191,39 @@ final class CommandTests: EndToEndCase {
         XCTAssertTrue(r.completed)
     }
 
+    func testAValueThatLandsInAnotherFieldIsPutBackAndNotClaimed() async throws {
+        let w = try await makeWorld()
+        w.mac.show("Safari", [El("TextField", "Name", value: "Ada", focused: true), El("TextField", "Email", value: "")])
+        w.mac.writesFollowFocus = true
+        w.mac.focusStuck = true
+        let r = await w.run("put ada@example.invalid in the email field",
+                            act("set_value", #""ref":2,"value":"ada@example.invalid""#))
+        XCTAssertEqual(w.mac.value(of: "Name"), "Ada")
+        XCTAssertEqual(w.mac.value(of: "Email"), "")
+        XCTAssertFalse(r.completed)
+    }
+
+    func testAFinderFolderThatDoesNotOpenIsNotClaimed() async throws {
+        let w = try await makeWorld()
+        w.mac.show("Finder", "Desktop", [El("Image", "Reports")])
+        let stuck = await w.run("open the Reports folder", press(1))
+        XCTAssertFalse(stuck.completed)
+        XCTAssertTrue(stuck.reply.contains("did not open"), stuck.reply)
+        w.mac.onPress["Reports"] = { [mac = w.mac] in mac.show("Finder", "Reports", []) }
+        let opened = await w.run("open the Reports folder", press(1))
+        XCTAssertTrue(opened.completed, opened.reply)
+    }
+
+    func testASettingsPageThatDoesNotChangeIsNotClaimed() async throws {
+        let w = try await makeWorld()
+        w.mac.show("System Settings", "Appearance", [El("Row", "General")])
+        let stuck = await w.run("show the general settings", press(1))
+        XCTAssertFalse(stuck.completed, stuck.reply)
+        w.mac.onPress["General"] = { [mac = w.mac] in mac.show("System Settings", "General", [El("Row", "General")]) }
+        let shown = await w.run("show the general settings", press(1))
+        XCTAssertTrue(shown.completed, shown.reply)
+    }
+
     func testAToggleThatIsAlreadyOffIsLeftAlone() async throws {
         let w = try await makeWorld()
         w.mac.show("Safari", [El("CheckBox", "Like", value: "0")])
