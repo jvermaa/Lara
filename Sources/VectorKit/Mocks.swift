@@ -15,6 +15,8 @@ public final class MockSession: ModelSession, @unchecked Sendable {
     public var delay: TimeInterval = 0
     /// Decides the next action from the log so far.
     public var responder: ([Turn]) -> Action
+    /// The reply text reported for an action. The default is its JSON; a test adds `"final":true` here.
+    public var rawReply: (Action) -> String = { $0.jsonString }
 
     public init(responder: @escaping ([Turn]) -> Action = MockSession.labelMatcher) { self.responder = responder }
     public convenience init(script: [Action]) {
@@ -31,7 +33,7 @@ public final class MockSession: ModelSession, @unchecked Sendable {
         if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1e9)) }
         let a = responder(turns)
         turns.append(Turn(role: .assistant, kind: .action, text: a.jsonString))
-        return Completion(action: a, rawText: a.jsonString,
+        return Completion(action: a, rawText: rawReply(a),
                           timings: StageTimings(promptTokens: tokensUsed, cachedTokens: tokensUsed - 10, newTokens: 10,
                                                 outputTokens: 12, firstTokenSeconds: delay / 2, totalSeconds: delay))
     }
