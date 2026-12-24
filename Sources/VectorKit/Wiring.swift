@@ -56,10 +56,6 @@ public extension Assistant {
         let a = Assistant(config: config, parts: parts)
         a.refsGrammar = { refs in ActionGrammar.build(refs: refs) }
         a.frontPID = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
-        a.needsResetBefore = { session.needsReset(before: $0) }
-        a.resetKeepingCommand = { try await session.reset(keepingCommand: true) }
-        a.waitForModelIdle = { await session.waitForPrefill() }
-        a.cancelBackgroundPush = { _ = await session.cancelBackgroundAppend() }
         a.closeOpenMenu = { source.cancelOpenMenu() }
         a.executeWithCommand = { command, body in
             await ActionContext.$command.withValue(command) { await body() }
@@ -117,9 +113,6 @@ public extension Assistant {
     static func liveServer(config: VectorConfig = .fromEnvironment()) throws -> ModelServer { LlamaServer(config: config) }
 
     static func liveTranscriber(config: VectorConfig = .fromEnvironment()) throws -> Transcriber { ParakeetTranscriber() }
-
-    /// Wait until background pushes to the model cache have finished.
-    static func waitForPrefill(_ session: ModelSession) async { await (session as? LlamaSession)?.waitForPrefill() }
 
     /// The front browser page as the script bridge sees it (diagnostic: `vector screen --browser`).
     static func browserScreen() async throws -> ScreenSnapshot {

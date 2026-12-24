@@ -279,8 +279,6 @@ public final class Assistant: @unchecked Sendable {
     private var lastBackgroundFlush = Date.distantPast
     /// Commands that have arrived and not started yet: background pushes give way to them.
     private var commandsWaiting = 0
-    /// Live wiring: drop the background pushes not started yet (returns once the piece in flight is done).
-    public var cancelBackgroundPush: (() async -> Void)?
 
     /// Changes that are not worth model time on their own: a playing video's seek slider and clock, or a list that
     /// was rebuilt with the same rows under new refs. They still go to the model, with the next push or command.
@@ -333,9 +331,6 @@ public final class Assistant: @unchecked Sendable {
         return p
     }
 
-    /// Live wiring: would appending this turn overflow the context, and a reset that keeps the command in progress.
-    public var needsResetBefore: ((Turn) -> Bool)?
-    public var resetKeepingCommand: (() async throws -> Void)?
     // MARK: Head-first push of a newly fronted app
     //
     // Reading a screen into the model costs about 3.7 ms per token plus 0.2 s per call (measured on the server):
@@ -347,8 +342,6 @@ public final class Assistant: @unchecked Sendable {
 
     /// Characters of control lines in the first part (about 2.5 characters per token). 0 switches the split off.
     public var headBudget = Int(ProcessInfo.processInfo.environment["VECTOR_HEAD_CHARS"] ?? "") ?? 420
-    /// Live wiring: returns when the model has finished reading everything pushed so far.
-    public var waitForModelIdle: (() async -> Void)?
     /// Diagnostic (before/after measurement only): the old behaviour, every background push sent at once.
     public var stackBackgroundPushes = ProcessInfo.processInfo.environment["VECTOR_STACK_PUSHES"] == "1"
     private var tail: ScreenDelta?
@@ -433,7 +426,7 @@ public final class Assistant: @unchecked Sendable {
         // The model cannot be interrupted while it reads a background push. So never stack one behind another:
         // wait for the one in progress, then send only what is in front by then (apps passed through on the way
         // are skipped below instead of each costing the next command its reading time).
-        if prefill, !stackBackgroundPushes { await waitForModelIdle?() }
+        if prefill, !stackBackgroundPushes { await parts.session.waitForModelIdle() }
         // A command is waiting: it sends what is pending itself, right after this returns.
         if prefill, commandWaiting { trace("flush skipped: a command is waiting"); return }
         let deltas = takePending()
@@ -480,8 +473,8 @@ public final class Assistant: @unchecked Sendable {
                 let turn = Turn(role: .user, kind: .screen, text: snap.compactText)
                 // Would this screen push the conversation over the limit? Reset first (mid-command the session
                 // keeps the command and its steps) instead of sending a prompt the server would refuse.
-                if needsResetBefore?(turn) == true {
-                    if commandInFlight != nil, let keep = resetKeepingCommand { try await keep() } else { try await parts.session.reset() }
+                if parts.session.needsReset(before: turn) {
+                    if commandInFlight != nil { try await parts.session.resetKeepingCommand() } else { try await parts.session.reset() }
                 }
                 trace("push screen app=\(snap.appName) targets=\(snap.targets.count) chars=\(turn.text.count)")
                 try await send(turn, prefill: prefill)
@@ -492,14 +485,14 @@ public final class Assistant: @unchecked Sendable {
                     // without a command; a command in between is answered from the first part.
                     let pid = snap.pid
                     Task { [self] in
-                        await waitForModelIdle?()
+                        await parts.session.waitForModelIdle()
                         try? await Task.sleep(nanoseconds: 500_000_000)
                         // In pieces, so that a switch to another app (or a command) never waits behind more than
                         // one piece of a screen that is no longer the one that matters.
                         var more = true
                         while more {
                             more = await queue.run { [self] in await pushTailPiece(id: id, pid: pid) }
-                            if more { await waitForModelIdle?() }
+                            if more { await parts.session.waitForModelIdle() }
                         }
                     }
                 }
@@ -554,7 +547,7 @@ public final class Assistant: @unchecked Sendable {
         // The command goes before background pushes: those queued give way, and the one the model is reading
         // stops after its current piece (what was not sent goes out with the command's own call).
         stateLock.lock(); commandsWaiting += 1; stateLock.unlock()
-        await cancelBackgroundPush?()
+        await parts.session.cancelBackgroundPush()
         return await queue.run { [self] in
             stateLock.lock(); commandsWaiting -= 1; stateLock.unlock()
             return await runLocked(command: command, source: source, speechEnd: speechEnd,
