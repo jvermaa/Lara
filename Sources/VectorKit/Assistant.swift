@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import VectorActions
 import VectorCore
 
 /// The pieces the assistant is built from. Every field is a VectorCore protocol,
@@ -672,6 +673,7 @@ public final class Assistant: @unchecked Sendable {
                 tl.actionSent = Date()
                 let r = await perform(p.action, screen: effectiveScreen, approved: true)
                 results.append(r); steps = 1; completed = r.ok; spoken = r.spoken ?? r.message
+                if Self.isUnconfirmedTyping(r) { completed = false; notes.append(r.message) }
                 return finish()
             }
             if Self.noWords.contains(plain) {
@@ -708,6 +710,7 @@ public final class Assistant: @unchecked Sendable {
         // A command ends within `commandTimeLimit` seconds of work (time held by the user's Pause not counted).
         var deadline = Date().addingTimeInterval(commandTimeLimit)
         var timedOut = false
+        var unconfirmed = false
         loop: while steps < limit {
             if isStopped { notes.append("stopped by the user"); break }
             while isPaused && !isStopped { try? await Task.sleep(nanoseconds: 50_000_000); deadline += 0.05 }   // Pause: hold until Resume or Stop
@@ -913,6 +916,8 @@ public final class Assistant: @unchecked Sendable {
             if let s = r.spoken { spoken = s }
             // A quit that did not finish ends the command as it is: an unsaved-changes question is the owner's.
             if !r.ok, r.message.contains("to quit, but it is still open") { spoken = "I " + r.message + "."; break }
+            // Typed text not seen arriving ends the command: never reported as done, never typed a second time.
+            if Self.isUnconfirmedTyping(r) { unconfirmed = true; notes.append(r.message); spoken = r.message; break }
             // A file change the limits refused ends the command, like a gate block: the next try was the same edit on
             // another file of that name (a blocked edit of the project open in VS Code went to ~/Desktop's copy).
             if r.isBlocked, case .file = action {
@@ -988,11 +993,17 @@ public final class Assistant: @unchecked Sendable {
         if timedOut {
             notes.append(String(format: "time limit (%.0f s) reached", commandTimeLimit))
             spoken = Self.stuckReply(String(format: "after %.0f seconds", commandTimeLimit), results: results)
-        } else if steps >= limit && !completed {
+        } else if steps >= limit && !completed && !unconfirmed {
             notes.append("step limit (\(limit)) reached")
             spoken = Self.stuckReply("after \(limit) steps", results: results)
         }
         return finish()
+    }
+
+    /// The executor posted the text but did not see it on screen (its result is still `ok`).
+    static func isUnconfirmedTyping(_ r: ActionResult) -> Bool {
+        if case .typeText = r.action { return r.message.hasPrefix(UIActionExecutor.unconfirmedTyping) }
+        return false
     }
 
     /// Seconds a command may work before it is ended (with a reply saying what was done and where it got stuck).
