@@ -10,11 +10,16 @@ let v5: [SwiftSetting] = [.swiftLanguageMode(.v5)]
 var targets: [Target] = [
     .target(name: "VectorCore", swiftSettings: v5),
     .testTarget(name: "VectorCoreTests", dependencies: ["VectorCore"], swiftSettings: v5),
-    .target(name: "VectorKit", dependencies: ["VectorCore"] + workstreams.map { Target.Dependency(stringLiteral: $0) },
+    // VectorOverlay is only the menu bar app's HUD and pointer, so VectorKit does not link it.
+    .target(name: "VectorKit",
+            dependencies: ["VectorCore"] + workstreams.filter { $0 != "VectorOverlay" }.map { Target.Dependency(stringLiteral: $0) },
             swiftSettings: v5),
     .testTarget(name: "VectorKitTests", dependencies: ["VectorKit"], swiftSettings: v5),
-    .executableTarget(name: "vector", dependencies: ["VectorKit"], swiftSettings: v5),
-    .executableTarget(name: "VectorApp", dependencies: ["VectorKit", "VectorOverlay"], swiftSettings: v5),
+    .executableTarget(name: "vector", dependencies: ["VectorKit", "VectorCore", "VectorModel"],
+                      swiftSettings: v5),
+    .executableTarget(name: "VectorApp", dependencies: ["VectorKit", "VectorCore", "VectorOverlay", "VectorVoice",
+                                                        "VectorActions", "VectorScreen", "VectorModel"],
+                      swiftSettings: v5),
 ]
 for w in workstreams {
     let extra: [Target.Dependency] = w == "VectorVoice" ? [.product(name: "FluidAudio", package: "FluidAudio")] : []
