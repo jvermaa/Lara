@@ -277,7 +277,9 @@ final class CommandTests: EndToEndCase {
         let w = try await makeWorld(context: 9000)
         var target = ""
         // Picks only from what is still in the prompt, so a reset that lost the screen or the command shows.
+        var chatting = false
         w.model.brain = { prompt in
+            if chatting { return say(String(repeating: "and so on ", count: 120)) }
             guard prompt.contains("Command: \"press \(target)\""), let n = ref(target, in: prompt) else {
                 return act("no_match", #""reason":"lost""#)
             }
@@ -289,6 +291,14 @@ final class CommandTests: EndToEndCase {
             let r = await w.run("press \(target)")
             XCTAssertTrue(r.completed, "round \(round): \(r.reply)")
             XCTAssertEqual(w.mac.events.last, "press \(target)")
+        }
+        // Long chat over an unchanged screen: after a reset the model must be shown that screen again.
+        for round in 1...12 {
+            chatting = true
+            await w.run("tell me a story")
+            chatting = false
+            let r = await w.run("press \(target)")
+            XCTAssertTrue(r.completed, "story \(round): \(r.reply)")
         }
     }
 

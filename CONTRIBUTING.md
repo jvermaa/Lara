@@ -44,18 +44,20 @@ grants to the bundle id and the signing identity, so an ad hoc build asks for pe
 
 ## Tests
 
-There are three kinds, and only the first runs in CI.
+There are two kinds, and only the first runs in CI.
 
-- **Offline unit tests** need no screen, microphone or model. Run them with `swift test`. Tests that need more skip
-  themselves unless asked.
-- **Live tests** drive real apps on the real screen. They run only with `VECTOR_LIVE=1`, take a screen lock in
-  `tmp/screen.lock`, and wait for the Mac to be idle. Run them on a machine you are not using, and never in CI.
+- **End-to-end tests** (`Tests/VectorTests`) give the real assistant a command and check only what it ended up doing:
+  files, what reached a stand-in Mac, mail sent or not, whether it counts as done, and the reply. The model, screen,
+  calendar, mail, music and browser are stand-ins (`TestKit.swift`), so they need no screen, microphone or model. Keep
+  the suite at 100 tests or fewer, and do not assert internal calls or log text.
 - **Scenarios** (`vector sim`) run spoken commands through the real command loop and the real model against scripted
   screens in `sim/*.json`. A recording executor stands in for the Mac, so nothing on it is touched. They need the model
   server.
 
+`scripts/listen.sh` tries push-to-talk by hand with the real microphone, hotkey and speech model.
+
 ```sh
-swift test                                   # offline tests
+swift test                                   # end-to-end tests
 .build/debug/vector sim                      # every scenario in sim/
 .build/debug/vector sim sim/finder.json --only "rename"
 .build/debug/vector test guard nomatch       # exit-test suites; results in logs/tests/
@@ -77,7 +79,7 @@ These are the conventions the code already follows.
 - **Module boundaries.** Each workstream module (`VectorModel`, `VectorScreen`, `VectorActions`, `VectorApps`,
   `VectorSafety`, `VectorVoice`, `VectorBrowser`, `VectorGrounding`, `VectorOverlay`) depends only on `VectorCore`.
   `VectorKit` wires them together, except `VectorOverlay`, which only the menu bar app links. `VectorHarness` (exit-test
-  suites, sim, fixtures) sits on `VectorKit` and is linked by the `vector` tool and tests, never by the app. Change
+  suites, sim, fixtures) sits on `VectorKit` and is linked by the `vector` tool, never by the app. Change
   `VectorCore` with care, since every module sees it.
 - **Swift 5 language mode** on every target (tools version 6.0). No new package dependencies without discussion; the
   core builds with networking off.
@@ -85,7 +87,7 @@ These are the conventions the code already follows.
   "Spotify: refused to open … (only https://open.spotify.com)".
 - **Comments explain why.** Use `///` doc comments for behaviour and the reason behind it, not to restate the code.
 - **Safety first.** Any new action that sends, pays, deletes, signs out or reaches outside the front app needs a rule
-  in `VectorSafety` and a test in `GateTests` or `HardGuardTests`. Safe mode stays block-only.
+  in `VectorSafety` and a test in `Tests/VectorTests/SafetyTests.swift`. Safe mode stays block-only.
 - **Configuration** is read from `VECTOR_*` environment variables in `VectorCore/Config.swift` and documented in the
   wiki's Configuration page.
 - **Decisions** go in `DECISIONS.md`, one line each, with the reason.
