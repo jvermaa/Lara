@@ -26,10 +26,10 @@ public final class WebActions: ActionExecutor {
     public init() {}
 
     // The outside world: which browser is up, and how it is talked to. Tests replace these.
-    public var makeRunner: (BrowserKind) -> AppleEventScriptRunner = { AppleEventScriptRunner(kind: $0) }
-    public var frontBrowser: () -> BrowserKind? = { BrowserKind.frontmost() }
-    public var isRunning: (BrowserKind) -> Bool = { !NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).isEmpty }
-    public var activate: (BrowserKind) -> Void = { NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).first?.activate() }
+    package var makeRunner: (BrowserKind) -> AppleEventScriptRunner = { AppleEventScriptRunner(kind: $0) }
+    package var frontBrowser: () -> BrowserKind? = { BrowserKind.frontmost() }
+    package var isRunning: (BrowserKind) -> Bool = { !NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).isEmpty }
+    package var activate: (BrowserKind) -> Void = { NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).first?.activate() }
 
     public func canExecute(_ action: Action) -> Bool {
         switch action {

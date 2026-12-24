@@ -19,7 +19,7 @@ public final class FileActionExecutor: ActionExecutor {
     public var listCap = 40
     public var findCap = 15
     /// Moves a file to the Trash and says where it went. Tests point this at a folder of their own.
-    public var trash: (URL) throws -> URL? = { u in
+    package var trash: (URL) throws -> URL? = { u in
         var out: NSURL?
         try FileManager.default.trashItem(at: u, resultingItemURL: &out)
         return out as URL?

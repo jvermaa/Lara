@@ -66,7 +66,7 @@ public final class MailActions: ActionExecutor {
     public private(set) var draftID: Int?        // outgoing message id of the reply being written
     public private(set) var draftSubject: String?
     public private(set) var savedDraftID: Int?
-    public var script = ScriptRunner(timeout: 30)
+    package var script = ScriptRunner(timeout: 30)
 
     public init(scopes: [Scope] = [.inbox], subjectTag: String? = "[Vector test]", openWindow: Bool = true) {
         self.scopes = scopes; self.subjectTag = subjectTag; self.openWindow = openWindow

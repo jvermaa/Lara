@@ -8,7 +8,7 @@ public struct ScriptRunner: Sendable {
     public var timeout: TimeInterval
     public init(timeout: TimeInterval = 20) { self.timeout = timeout }
     /// Answers instead of `osascript` when set (tests stand in for Mail and Music with it).
-    public var stub: (@Sendable (_ source: String, _ args: [String]) throws -> String)?
+    package var stub: (@Sendable (_ source: String, _ args: [String]) throws -> String)?
 
     public struct Output: Sendable {
         public var stdout: String

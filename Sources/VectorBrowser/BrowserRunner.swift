@@ -259,7 +259,7 @@ public final class AppleEventScriptRunner: BrowserScriptRunner, @unchecked Senda
     /// If set, scripts run in the window with this id instead of the front window.
     public var windowID: Int?
     /// Answers instead of the browser when set (tests): handler name and its arguments as text.
-    public var stub: ((_ handler: String, _ args: [String]) throws -> String)?
+    package var stub: ((_ handler: String, _ args: [String]) throws -> String)?
     /// No Apple event is ever waited on longer than this, whatever the caller asks for (seconds).
     public static let maxHardStop: TimeInterval = 5
     /// After this many abandoned (never returned) calls are still stuck, new calls fail at once instead of piling up threads.
