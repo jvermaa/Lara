@@ -315,11 +315,11 @@ public final class TestRunner: @unchecked Sendable {
             // Typed, multi-step and audio suites measure a command on a screen the model has finished reading.
             await sleepSeconds(settle)
             await a.waitForSync()
-            await Assistant.waitForPrefill(a.parts.session)
+            await a.parts.session.waitForModelIdle()
             // ...including the second part of a newly fronted app's screen.
             _ = await waitUntil(4, every: 0.05) { !a.screenPartlyPushed }
             await a.waitForSync()
-            await Assistant.waitForPrefill(a.parts.session)
+            await a.parts.session.waitForModelIdle()
         } else {
             // appswitch: the fixture is ready and settled first; then the switch, and the command follows after
             // exactly the gap, with no further wait of any kind, while the new screen is still being read.
@@ -484,7 +484,7 @@ public final class TestRunner: @unchecked Sendable {
                     // setup caused (the conversation reset re-reads the system prompt for about 3 s) and the whole
                     // screen of the previous app, second part included, has been read by the model.
                     _ = await waitUntil(12, every: 0.05) { !a.screenPartlyPushed }
-                    await a.waitForModelIdle?()
+                    await a.parts.session.waitForModelIdle()
                     if id.hasPrefix("uncond-reset") {
                         a.trace("TEST reset")
                         await a.resetConversation()
@@ -731,7 +731,7 @@ public final class TestRunner: @unchecked Sendable {
             do {
                 try await session.reset()
                 try await session.appendTurn(Turn(role: .user, kind: .screen, text: screen), prefill: true)
-                await Assistant.waitForPrefill(session)
+                await session.waitForModelIdle()
                 let tc = Date()
                 try await session.appendTurn(Turn(role: .user, kind: .command, text: command), prefill: false)
                 let comp = try await session.complete(grammar: Assistant.refGrammar(Array(1...elements.count)), maxTokens: 96)

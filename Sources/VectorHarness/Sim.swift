@@ -142,9 +142,6 @@ public enum Sim {
                                    logger: TimelineLogger(url: config.logsDirectory.appendingPathComponent("commands.jsonl")))
         let a = Assistant(config: config, parts: parts)
         a.refsGrammar = { refs in ActionGrammar.build(refs: refs) }
-        a.needsResetBefore = { session.needsReset(before: $0) }
-        a.resetKeepingCommand = { try await session.reset(keepingCommand: true) }
-        a.waitForModelIdle = { await session.waitForPrefill() }
         a.confirmHandler = { _ in false }
         a.headBudget = 0
         a.settleAfterAction = 0.4

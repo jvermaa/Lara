@@ -279,8 +279,6 @@ public final class Assistant: @unchecked Sendable {
     private var lastBackgroundFlush = Date.distantPast
     /// Commands that have arrived and not started yet: background pushes give way to them.
     private var commandsWaiting = 0
-    /// Live wiring: drop the background pushes not started yet (returns once the piece in flight is done).
-    public var cancelBackgroundPush: (() async -> Void)?
 
     /// Changes that are not worth model time on their own: a playing video's seek slider and clock, or a list that
     /// was rebuilt with the same rows under new refs. They still go to the model, with the next push or command.
@@ -333,9 +331,6 @@ public final class Assistant: @unchecked Sendable {
         return p
     }
 
-    /// Live wiring: would appending this turn overflow the context, and a reset that keeps the command in progress.
-    public var needsResetBefore: ((Turn) -> Bool)?
-    public var resetKeepingCommand: (() async throws -> Void)?
     // MARK: Head-first push of a newly fronted app
     //
     // Reading a screen into the model costs about 3.7 ms per token plus 0.2 s per call (measured on the server):
@@ -347,8 +342,6 @@ public final class Assistant: @unchecked Sendable {
 
     /// Characters of control lines in the first part (about 2.5 characters per token). 0 switches the split off.
     public var headBudget = Int(ProcessInfo.processInfo.environment["VECTOR_HEAD_CHARS"] ?? "") ?? 420
-    /// Live wiring: returns when the model has finished reading everything pushed so far.
-    public var waitForModelIdle: (() async -> Void)?
     /// Diagnostic (before/after measurement only): the old behaviour, every background push sent at once.
     public var stackBackgroundPushes = ProcessInfo.processInfo.environment["VECTOR_STACK_PUSHES"] == "1"
     private var tail: ScreenDelta?
@@ -433,7 +426,7 @@ public final class Assistant: @unchecked Sendable {
         // The model cannot be interrupted while it reads a background push. So never stack one behind another:
         // wait for the one in progress, then send only what is in front by then (apps passed through on the way
         // are skipped below instead of each costing the next command its reading time).
-        if prefill, !stackBackgroundPushes { await waitForModelIdle?() }
+        if prefill, !stackBackgroundPushes { await parts.session.waitForModelIdle() }
         // A command is waiting: it sends what is pending itself, right after this returns.
         if prefill, commandWaiting { trace("flush skipped: a command is waiting"); return }
         let deltas = takePending()
@@ -480,8 +473,8 @@ public final class Assistant: @unchecked Sendable {
                 let turn = Turn(role: .user, kind: .screen, text: snap.compactText)
                 // Would this screen push the conversation over the limit? Reset first (mid-command the session
                 // keeps the command and its steps) instead of sending a prompt the server would refuse.
-                if needsResetBefore?(turn) == true {
-                    if commandInFlight != nil, let keep = resetKeepingCommand { try await keep() } else { try await parts.session.reset() }
+                if parts.session.needsReset(before: turn) {
+                    if commandInFlight != nil { try await parts.session.resetKeepingCommand() } else { try await parts.session.reset() }
                 }
                 trace("push screen app=\(snap.appName) targets=\(snap.targets.count) chars=\(turn.text.count)")
                 try await send(turn, prefill: prefill)
@@ -492,14 +485,14 @@ public final class Assistant: @unchecked Sendable {
                     // without a command; a command in between is answered from the first part.
                     let pid = snap.pid
                     Task { [self] in
-                        await waitForModelIdle?()
+                        await parts.session.waitForModelIdle()
                         try? await Task.sleep(nanoseconds: 500_000_000)
                         // In pieces, so that a switch to another app (or a command) never waits behind more than
                         // one piece of a screen that is no longer the one that matters.
                         var more = true
                         while more {
                             more = await queue.run { [self] in await pushTailPiece(id: id, pid: pid) }
-                            if more { await waitForModelIdle?() }
+                            if more { await parts.session.waitForModelIdle() }
                         }
                     }
                 }
@@ -554,7 +547,7 @@ public final class Assistant: @unchecked Sendable {
         // The command goes before background pushes: those queued give way, and the one the model is reading
         // stops after its current piece (what was not sent goes out with the command's own call).
         stateLock.lock(); commandsWaiting += 1; stateLock.unlock()
-        await cancelBackgroundPush?()
+        await parts.session.cancelBackgroundPush()
         return await queue.run { [self] in
             stateLock.lock(); commandsWaiting -= 1; stateLock.unlock()
             return await runLocked(command: command, source: source, speechEnd: speechEnd,
@@ -588,85 +581,56 @@ public final class Assistant: @unchecked Sendable {
         return CommandOutcome(timeline: tl, results: [], completed: false, steps: 0)
     }
 
-    private static let yesWords: Set<String> = ["yes", "yes please", "confirm", "confirmed", "do it", "go ahead", "yes send it", "yep", "yeah"]
-    private static let noWords: Set<String> = ["no", "cancel", "stop", "don't", "do not", "never mind", "nope"]
+    /// What one command has done so far.
+    private struct Progress {
+        var timeline: CommandTimeline
+        var results: [ActionResult] = []
+        var notes: [String] = []
+        var spoken: String?
+        var completed = false
+        var steps = 0
+        /// Work must end by here (moved on while the user's Pause holds the command).
+        var deadline = Date.distantFuture
+        var timedOut = false
+        var stoppedMidCall = false
+        var unconfirmed = false
 
-    /// "Lara, open YouTube" / "hey Lara open YouTube" -> "open YouTube": the name addresses the assistant, it is not
-    /// part of the task. Left alone when nothing follows the name.
-    static func withoutName(_ command: String) -> String {
-        let rest = command.replacingOccurrences(of: #"^\s*(?:(?:hey|hi|ok|okay)[\s,]+)?lara\b[\s,.:!]*"#, with: "",
-                                                options: [.regularExpression, .caseInsensitive])
-        return rest.isEmpty ? command : rest
+        mutating func end(_ e: StepRules.Ending, action: Action) {
+            if e.answers, timeline.actionSent == nil { timeline.actionSent = Date() }
+            if let m = e.refusal { results.append(ActionResult(action: action, ok: false, message: m)) }
+            if let n = e.note { notes.append(n) }
+            spoken = e.spoken
+            completed = e.completed
+            unconfirmed = e.unconfirmedTyping
+        }
     }
+
+    /// Whether the loop asks the model for another step.
+    private enum Flow { case next, end }
 
     private func runLocked(command: String, source: String, speechEnd: Date, transcriptReady: Date?,
                            maxSteps: Int?) async -> CommandOutcome {
-        let command = Self.withoutName(command)
-        let session = parts.session, watcher = parts.watcher, safety = parts.safety
-        var tl = CommandTimeline(command: command, source: source, app: watcher.current?.appName)
-        tl.speechEnd = speechEnd; tl.transcriptReady = transcriptReady
-        var results: [ActionResult] = []
-        var completed = false, steps = 0
-        var spoken: String?
-        var notes: [String] = []
+        let command = CommandText.withoutName(command)
+        let watcher = parts.watcher, safety = parts.safety
+        var progress = Progress(timeline: CommandTimeline(command: command, source: source, app: watcher.current?.appName))
+        progress.timeline.speechEnd = speechEnd; progress.timeline.transcriptReady = transcriptReady
 
-        func finish() -> CommandOutcome {
-            tl.ok = completed
-            if !notes.isEmpty { tl.note = notes.joined(separator: "; ") }
-            parts.logger.log(tl)
-            commandInFlight = nil
-            if isStopped, let at = stopRequestedAt, at >= (tl.speechEnd ?? .distantPast) { lastStopLatency = Date().timeIntervalSince(at) }
-            // Near the context limit: reset now, while the owner reads the reply, instead of in the middle of the next
-            // command (a mid-command reset re-read the prefix and held a model call 9.7 s).
-            if parts.session.tokensUsed > config.resetAtTokens - 4000 {
-                Task { [self] in
-                    await queue.run { [self] in
-                        guard !commandWaiting, parts.session.tokensUsed > config.resetAtTokens - 4000 else { return }
-                        trace("idle reset at \(parts.session.tokensUsed) tokens")
-                        try? await parts.session.reset(); screenSent = false
-                        await flushScreen(prefill: true)
-                    }
-                }
-            }
-            return CommandOutcome(timeline: tl, results: results, completed: completed, steps: steps, spoken: spoken)
-        }
-
-        if isStopped { notes.append("stopped by the user; resume first"); return finish() }
+        if isStopped { progress.notes.append("stopped by the user; resume first"); return finish(progress) }
         if needsCleanStart {          // the previous command was stopped mid-way: start from a clean conversation
             needsCleanStart = false
             try? await parts.session.reset(); screenSent = false
         }
-
-        // A yes or no answering a pending confirmation never reaches the model.
-        let plain = command.lowercased().trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
-        if let p = pendingConfirmation {
-            if Self.yesWords.contains(plain) {
-                pendingConfirmation = nil
-                tl.actions.append(p.action.jsonString)
-                tl.actionSent = Date()
-                let r = await perform(p.action, screen: effectiveScreen, approved: true)
-                results.append(r); steps = 1; completed = r.ok; spoken = r.spoken ?? r.message
-                if Self.isUnconfirmedTyping(r) { completed = false; notes.append(r.message) }
-                return finish()
-            }
-            if Self.noWords.contains(plain) {
-                pendingConfirmation = nil
-                tl.actionSent = Date(); completed = true; spoken = "Cancelled."
-                notes.append("confirmation declined")
-                return finish()
-            }
-            pendingConfirmation = nil
-        }
+        if let outcome = await answerConfirmation(command, &progress) { return outcome }
 
         safety.beginCommand(command)     // owner mode: risky actions must be covered by THIS command's own words
         if refreshBeforeCommand { _ = try? await watcher.refresh() }
         if watcher.current == nil { _ = try? await watcher.refresh() }
-        if let n = watcher.current?.readNote { notes.append(n) }     // thin tree: the screen came from text recognition
+        if let n = watcher.current?.readNote { progress.notes.append(n) }     // thin tree: the screen came from text recognition
         await flushScreen(prefill: false)
         do {
             try await send(Turn(role: .user, kind: .command, text: command), prefill: false)
         } catch {
-            notes.append("model: \(error)"); return finish()
+            progress.notes.append("model: \(error)"); return finish(progress)
         }
 
         commandInFlight = command
@@ -675,427 +639,303 @@ public final class Assistant: @unchecked Sendable {
         lastTargets = []
         lastQueueWait = 0
         currentCommand = command
-        var failures = 0
-        var stoppedMidCall = false
-        var last: (action: Action, ok: Bool, moved: Bool)?
-        var pressedNew: [(ref: Int, label: String)] = []     // "New Terminal" and the like pressed in this command
-        var firstStepAsked = false
+        var rules = StepRules(command: command)
         // A command ends within `commandTimeLimit` seconds of work (time held by the user's Pause not counted).
-        var deadline = Date().addingTimeInterval(commandTimeLimit)
-        var timedOut = false
-        var unconfirmed = false
-        loop: while steps < limit {
-            if isStopped { notes.append("stopped by the user"); break }
-            while isPaused && !isStopped { try? await Task.sleep(nanoseconds: 50_000_000); deadline += 0.05 }   // Pause: hold until Resume or Stop
-            if isStopped { notes.append("stopped by the user"); break }
-            if Date() > deadline { timedOut = true; break }
-            var waited = 0.0
-            while safety.isPaused && waited < 5 {          // the user is typing or moving the mouse: hold
-                try? await Task.sleep(nanoseconds: 100_000_000); waited += 0.1
-            }
-            if safety.isPaused { notes.append("paused: the user is using the keyboard or mouse"); break }
-
-            let t0 = Date()
-            let c: Completion
-            var grammar = parts.grammar
-            if let build = refsGrammar, let snap = effectiveScreen { grammar = build(snap.targets.map(\.ref)) }
-            do { c = try await cancellableComplete(grammar: grammar, maxTokens: 128, deadline: deadline) }
-            catch {
-                if !isStopped, Date() > deadline { timedOut = true; stoppedMidCall = true; break }
-                // A done cut off mid-summary still ends the command: the work it reports on is already done.
-                if case VectorError.badAction(let m) = error, m.contains(#"{"name":"done""#), let r = results.last, r.ok {
-                    notes.append("done summary cut off")
-                    completed = true; spoken = Self.pressedReply(r) ?? r.spoken ?? r.message
-                    break
-                }
-                notes.append(isStopped ? "stopped by the user" : "model: \(error)")
-                if isStopped { stoppedMidCall = true }
-                break
-            }
-            // Stop or Pause may have arrived while the model was answering: nothing it chose is executed after a Stop.
-            while isPaused && !isStopped { try? await Task.sleep(nanoseconds: 50_000_000); deadline += 0.05 }
-            if isStopped { notes.append("stopped by the user"); break }
-            tl.modelTimings.append(c.timings)
-            // The call can sit in a queue (one model slot, shared): count back from when it returned.
-            let returned = Date()
-            let queued = returned.timeIntervalSince(t0) - c.timings.totalSeconds
-            if tl.firstToken == nil {
-                tl.firstToken = returned.addingTimeInterval(-max(0, c.timings.totalSeconds - c.timings.firstTokenSeconds))
-            }
-            lastQueueWait += max(0, queued)
-            if queued > 0.5 { notes.append(String(format: "model call waited %.1f s for the server", queued)) }
-            let action = c.action
-            steps += 1
-            tl.actions.append(action.jsonString)
-            let screen = effectiveScreen
-
-            switch action {
-            case .done(let s):
-                if tl.actionSent == nil { tl.actionSent = Date() }
-                completed = results.isEmpty || results.contains(where: \.ok)
-                // After a key or press the reply says what was pressed, not what the model guesses it led to.
-                if spoken == nil, let p = results.last.flatMap(Self.pressedReply) { spoken = p }
-                if spoken == nil, !s.isEmpty { spoken = s }
-                break loop
-            case .noMatch(let reason):
-                if screenPartlyPushed, results.isEmpty {
-                    // Nothing fitting in the first part of the screen: give the model the rest and ask again.
-                    notes.append("asked again after the rest of the screen was read")
-                    tl.actions.removeLast(); steps -= 1
-                    await pushTail(prefill: false)
-                    continue loop
-                }
-                if tl.actionSent == nil { tl.actionSent = Date() }
-                // After a failed file action its own plain reply ("I couldn't find a folder called X in Downloads") stands.
-                if let r = results.last, !r.ok, case .file = r.action, let s = r.spoken { spoken = s }
-                else { spoken = reason.isEmpty ? "I can't find that on this screen." : reason }
-                notes.append("no_match")
-                break loop
-            case .say(let text):
-                if tl.actionSent == nil { tl.actionSent = Date() }
-                spoken = text; completed = true
-                break loop
-            default: break
-            }
-
-            // The model repeating an action that just worked, when the screen did not move on, means it has nothing more
-            // to do (or would loop).
-            if let l = last, l.ok, l.action == action, !l.moved {
-                notes.append("repeat of the previous action; stopping")
-                completed = true
-                if spoken == nil, let m = results.last?.message, m.hasPrefix("pressed ") {
-                    spoken = "I \(m) once. I didn't do it again: nothing on screen changed after the first time."
-                }
-                break
-            }
-            // "Open a new terminal" is one press of New Terminal, even when the screen changed after it.
-            if case .press(let ref) = action, let done = pressedNew.first(where: {
-                $0.ref == ref || $0.label.caseInsensitiveCompare(screen?.target(ref: ref)?.label ?? "") == .orderedSame
-            }), !Self.asksForSeveral(command) {
-                notes.append("repeat of a \"new\" press; stopping")
-                completed = true
-                if spoken == nil { spoken = "Pressed \(done.label.components(separatedBy: " (").first ?? done.label)." }
-                break
-            }
-            // "Open the terminal and then type ls": the first step is done first, unless the screen shows it done.
-            if steps == 1, results.isEmpty, !firstStepAsked, case .typeText = action, let first = Self.stepBeforeTyping(command) {
-                firstStepAsked = true
-                notes.append("asked for the first step (\(first)) before typing")
-                do {
-                    try await send(Turn(role: .user, kind: .result, text: "not done: the command asks to \(first) first. "
-                        + "Do that step now, unless the screen already shows it done; type after it."), prefill: false)
-                } catch { notes.append("model: \(error)"); break }
-                continue loop
-            }
-
-            // Only the first part of the screen is read and the press is on a control the command does not name: read
-            // the rest before pressing ("click the disabled button" pressed Chrome's "Move" from the toolbar).
-            if screenPartlyPushed, results.isEmpty, let label = Self.clickLabel(action, screen), !Self.names(command, label) {
-                notes.append("read the rest of the screen before pressing \"\(label)\"")
-                await pushTail(prefill: false)
-                do {
-                    try await send(Turn(role: .user, kind: .result, text: "not done: the rest of the screen is above. "
-                        + "Choose again from the whole screen."), prefill: false)
-                } catch { notes.append("model: \(error)"); break }
-                continue loop
-            }
-
-            switch action {
-            case .press(let r), .setValue(let r, _), .circle(let r), .scroll(_, _, let r?):
-                if let t = screen?.target(ref: r) { lastTargets.append(t) }
-            default: break
-            }
-            if let allowed = frontmostAllowlist {
-                // Raw clicks and keys go to whatever is in front, so the front app must be on the list.
-                // App actions (calendar, mail, music, capture) are scripted and do not depend on focus.
-                let front = Self.frontmostAppName().lowercased()
-                var ok = true
-                switch action {
-                case .press, .setValue, .typeText, .keyCombo, .scroll, .circle: ok = allowed.contains(front)
-                case .openApp(let n), .quitApp(let n): ok = allowed.contains(n.lowercased())
-                default: break
-                }
-                if !ok {
-                    results.append(ActionResult(action: action, ok: false, message: "refused: \(front) is in front and is not on the allowed list"))
-                    notes.append("aborted: frontmost app \(front) is not allowed")
-                    break
-                }
-            }
-            if let why = actionVeto?(action, screen) {
-                results.append(ActionResult(action: action, ok: false, message: "refused: \(why)"))
-                notes.append("refused: \(why)")
-                break
-            }
-            // A toggle already off is not pressed to turn it off: that press would turn it on ("remove my like" on a
-            // like button that reads =0).
-            if case .press(let ref) = action, let t = screen?.target(ref: ref), t.value == "0", Self.asksOff(command) {
-                let what = t.label.isEmpty ? t.role : "\"\(t.label)\""
-                results.append(ActionResult(action: action, ok: false, message: "not pressed: \(what) is already off"))
-                notes.append("toggle already off")
-                spoken = "\(what.prefix(1).uppercased() + what.dropFirst()) is already off."
-                break
-            }
-            await prepareGate?(action, screen)
-            var verdict = safety.check(action, screen: screen), approved = false
-            if action.alwaysNeedsConfirmation, verdict == .allow { verdict = .confirm(prompt: "Send this email?") }
-            switch verdict {
-            case .block(let reason):
-                results.append(ActionResult(action: action, ok: false, message: "blocked: \(reason)"))
-                notes.append("blocked: \(reason)")
-                spoken = "I can't do that: \(reason)"
-                break loop
-            case .confirm(let prompt):
-                let yes: Bool
-                if let h = confirmHandler { yes = await h(prompt) } else { yes = await safety.confirm(prompt) }
-                approved = yes
-                if !yes {
-                    if tl.actionSent == nil { tl.actionSent = Date() }
-                    pendingConfirmation = (action, prompt)
-                    results.append(ActionResult(action: action, ok: false, message: "waiting for confirmation: \(prompt)",
-                                                spoken: prompt, needsConfirmation: true))
-                    notes.append("needs confirmation")
-                    spoken = prompt
-                    break loop
-                }
-            case .allow: break
-            }
-
-            if tl.actionSent == nil { tl.actionSent = Date() }
-            if screenPartlyPushed, results.isEmpty { notes.append("answered from the first part of the screen") }
-            var r = await perform(action, screen: screen, approved: approved)
-            // "Open Helix and VS Code": Helix is a project folder, not an app. Open the folder, in the app the command
-            // names when it names one.
-            if !r.ok, case .openApp(let name) = action, r.message.hasPrefix("no app called") {
-                let rest = Self.otherWords(command, without: name)
-                let apps: [String?] = rest.isEmpty ? [nil] : [rest, nil]
-                for app in apps {
-                    var args: [String: JSONValue] = ["path": .string(name)]
-                    if let app { args["app"] = .string(app) }
-                    let f = Action.file(op: "open_file", arguments: args)
-                    guard safety.check(f, screen: screen) == .allow else { break }
-                    let fr = await perform(f, screen: screen)
-                    if fr.ok { tl.actions.append(f.jsonString); r = fr; r.message = "no app called \"\(name)\"; " + fr.message; break }
-                    if !fr.message.hasPrefix("no app called") { break }
-                }
-            }
-            if r.ok, case .press(let ref) = action, let l = screen?.target(ref: ref)?.label,
-               l.lowercased().hasPrefix("new ") || l.lowercased() == "new" {
-                pressedNew.append((ref, l))
-            }
-            afterAction?(r)
-            results.append(r)
-            if let s = r.spoken { spoken = s }
-            // A quit that did not finish ends the command as it is: an unsaved-changes question is the owner's.
-            if !r.ok, r.message.contains("to quit, but it is still open") { spoken = "I " + r.message + "."; break }
-            // Typed text not seen arriving ends the command: never reported as done, never typed a second time.
-            if Self.isUnconfirmedTyping(r) { unconfirmed = true; notes.append(r.message); spoken = r.message; break }
-            // A file change the limits refused ends the command, like a gate block: the next try was the same edit on
-            // another file of that name (a blocked edit of the project open in VS Code went to ~/Desktop's copy).
-            if r.isBlocked, case .file = action {
-                notes.append(r.message)
-                spoken = "I can't do that: " + r.message.dropFirst(ActionResult.blockedPrefix.count).trimmingCharacters(in: .whitespaces)
-                break
-            }
-
-            if isStopped { notes.append("stopped by the user"); break }
-            // Fast finish: a first action the model marked final, whose executor checked its own outcome, ends the
-            // command on its Result: no wait for the screen, no second call just to say done.
-            if steps == 1, r.ok, c.rawText.contains("\"final\":true"), Action.selfChecking.contains(action.name),
-               { if case .web = action { return r.message.contains("; now on ") }; return true }(), !Self.asksForMore(command) {
-                completed = true
-                if spoken == nil { spoken = Self.sentence(r.message) }
-                notes.append("finished on the action's own check")
-                let done = (try? JSONEncoder().encode(spoken ?? "")).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
-                try? await send(Turn(role: .user, kind: .result, text: "ok: " + r.message), prefill: false)
-                try? await send(Turn(role: .assistant, kind: .action, text: "{\"name\":\"done\",\"arguments\":{\"summary\":\(done)}}"), prefill: false)
-                break
-            }
-            // File actions other than reveal/open never change the screen: no need to wait for it.
-            var offScreen = false
-            if case .file(let op, _) = action { offScreen = !["reveal_file", "open_file"].contains(op) }
-            let wait = r.ok && !offScreen ? changeTimeout : 0.2
-            let delta = await untilStopped { await watcher.waitForChange(timeout: wait) } ?? nil
-            if isStopped { notes.append("stopped by the user"); break }
-            if let d = delta, !d.isEmpty {
-                if tl.changeSeen == nil { tl.changeSeen = Date() }
-                stateLock.lock()
-                if pending.isEmpty { pending.append(d) }
-                stateLock.unlock()
-                // A page or folder that is still loading reports its first change early. Keep reading until the
-                // screen has been still for a moment, so the next step sees the finished screen, not a half-drawn one.
-                let settleEnd = Date().addingTimeInterval(settleAfterAction)
-                while Date() < settleEnd, !isStopped,
-                      let more = await untilStopped({ await watcher.waitForChange(timeout: 0.35) }) ?? nil, !more.isEmpty {
-                    stateLock.lock()
-                    if pending.isEmpty { pending.append(more) }
-                    stateLock.unlock()
-                }
-            }
-            do {
-                let text = (r.ok ? "ok: " : "failed: ") + r.message
-                try await send(Turn(role: .user, kind: .result, text: text), prefill: false)
-            } catch { notes.append("model: \(error)"); break }
-            await pushTail(prefill: false)          // later steps see the whole screen
-            await flushScreen(prefill: false)
-            // A key, press or scroll after which the same app moved on (another window or tab, controls came or went: a
-            // tab closed) may be done again ("close both tabs"). Typing, quitting and anything that left the app never is.
-            let after = effectiveScreen
-            var moved = false
-            if let b = screen, let a = after, a.appName == b.appName, a.windowTitle != b.windowTitle || a.targets.count != b.targets.count {
-                switch action {
-                case .keyCombo(let k): moved = KeyCombo.parse(k) != [KeyStroke(code: 12, flags: .maskCommand)]
-                case .press, .scroll: moved = true
-                case .web(let op, _): moved = op != "web_type"
-                default: break
-                }
-            }
-            last = (action, r.ok, moved)
-
-            if !r.ok {
-                failures += 1
-                if failures > config.maxRetries {
-                    notes.append("gave up after \(failures) failed actions")
-                    spoken = Self.stuckReply("after \(failures) failed tries", results: results)
-                    break
-                }
-            }
+        progress.deadline = Date().addingTimeInterval(commandTimeLimit)
+        while progress.steps < limit {
+            guard await mayStartStep(&progress), let c = await nextChoice(&progress),
+                  await step(c, &progress, &rules) == .next else { break }
         }
-        if stoppedMidCall || (isStopped && steps > 0) { needsCleanStart = true }
-        if timedOut {
-            notes.append(String(format: "time limit (%.0f s) reached", commandTimeLimit))
-            spoken = Self.stuckReply(String(format: "after %.0f seconds", commandTimeLimit), results: results)
-        } else if steps >= limit && !completed && !unconfirmed {
-            notes.append("step limit (\(limit)) reached")
-            spoken = Self.stuckReply("after \(limit) steps", results: results)
+        if progress.stoppedMidCall || (isStopped && progress.steps > 0) { needsCleanStart = true }
+        if progress.timedOut {
+            progress.notes.append(String(format: "time limit (%.0f s) reached", commandTimeLimit))
+            progress.spoken = PlainReply.stuckReply(String(format: "after %.0f seconds", commandTimeLimit), results: progress.results)
+        } else if progress.steps >= limit && !progress.completed && !progress.unconfirmed {
+            progress.notes.append("step limit (\(limit)) reached")
+            progress.spoken = PlainReply.stuckReply("after \(limit) steps", results: progress.results)
         }
-        return finish()
+        return finish(progress)
     }
 
-    /// The executor posted the text but did not see it on screen (its result is still `ok`).
-    static func isUnconfirmedTyping(_ r: ActionResult) -> Bool {
-        if case .typeText = r.action { return r.message.hasPrefix(UIActionExecutor.unconfirmedTyping) }
-        return false
+    /// Log the command and hand back its outcome.
+    private func finish(_ progress: Progress) -> CommandOutcome {
+        var tl = progress.timeline
+        tl.ok = progress.completed
+        if !progress.notes.isEmpty { tl.note = progress.notes.joined(separator: "; ") }
+        parts.logger.log(tl)
+        commandInFlight = nil
+        if isStopped, let at = stopRequestedAt, at >= (tl.speechEnd ?? .distantPast) { lastStopLatency = Date().timeIntervalSince(at) }
+        // Near the context limit: reset now, while the owner reads the reply, instead of in the middle of the next
+        // command (a mid-command reset re-read the prefix and held a model call 9.7 s).
+        if parts.session.tokensUsed > config.resetAtTokens - 4000 {
+            Task { [self] in
+                await queue.run { [self] in
+                    guard !commandWaiting, parts.session.tokensUsed > config.resetAtTokens - 4000 else { return }
+                    trace("idle reset at \(parts.session.tokensUsed) tokens")
+                    try? await parts.session.reset(); screenSent = false
+                    await flushScreen(prefill: true)
+                }
+            }
+        }
+        return CommandOutcome(timeline: tl, results: progress.results, completed: progress.completed,
+                              steps: progress.steps, spoken: progress.spoken)
+    }
+
+    /// A yes or no answering a pending confirmation never reaches the model. Nil: the command is something else.
+    private func answerConfirmation(_ command: String, _ progress: inout Progress) async -> CommandOutcome? {
+        guard let p = pendingConfirmation else { return nil }
+        pendingConfirmation = nil
+        let plain = command.lowercased().trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        if CommandText.yesWords.contains(plain) {
+            progress.timeline.actions.append(p.action.jsonString)
+            progress.timeline.actionSent = Date()
+            let r = await perform(p.action, screen: effectiveScreen, approved: true)
+            progress.results.append(r); progress.steps = 1; progress.completed = r.ok; progress.spoken = r.spoken ?? r.message
+            if StepRules.isUnconfirmedTyping(r) { progress.completed = false; progress.notes.append(r.message) }
+            return finish(progress)
+        }
+        if CommandText.noWords.contains(plain) {
+            progress.timeline.actionSent = Date(); progress.completed = true; progress.spoken = "Cancelled."
+            progress.notes.append("confirmation declined")
+            return finish(progress)
+        }
+        return nil
+    }
+
+    /// Hold while the user's Pause is on (Resume or Stop ends it); the held time does not count against the command.
+    private func holdWhilePaused(_ progress: inout Progress) async {
+        while isPaused && !isStopped { try? await Task.sleep(nanoseconds: 50_000_000); progress.deadline += 0.05 }
+    }
+
+    /// Stop, Pause, the time limit and the user's own typing, checked before the model is asked.
+    private func mayStartStep(_ progress: inout Progress) async -> Bool {
+        if isStopped { progress.notes.append("stopped by the user"); return false }
+        await holdWhilePaused(&progress)
+        if isStopped { progress.notes.append("stopped by the user"); return false }
+        if Date() > progress.deadline { progress.timedOut = true; return false }
+        var waited = 0.0
+        while parts.safety.isPaused && waited < 5 {          // the user is typing or moving the mouse: hold
+            try? await Task.sleep(nanoseconds: 100_000_000); waited += 0.1
+        }
+        if parts.safety.isPaused { progress.notes.append("paused: the user is using the keyboard or mouse"); return false }
+        return true
+    }
+
+    /// Ask the model for the next action and count it as a step. Nil: the command ends here.
+    private func nextChoice(_ progress: inout Progress) async -> Completion? {
+        let t0 = Date()
+        let c: Completion
+        var grammar = parts.grammar
+        if let build = refsGrammar, let snap = effectiveScreen { grammar = build(snap.targets.map(\.ref)) }
+        do { c = try await cancellableComplete(grammar: grammar, maxTokens: 128, deadline: progress.deadline) }
+        catch {
+            if !isStopped, Date() > progress.deadline { progress.timedOut = true; progress.stoppedMidCall = true; return nil }
+            // A done cut off mid-summary still ends the command: the work it reports on is already done.
+            if case VectorError.badAction(let m) = error, m.contains(#"{"name":"done""#), let r = progress.results.last, r.ok {
+                progress.notes.append("done summary cut off")
+                progress.completed = true; progress.spoken = PlainReply.pressedReply(r) ?? r.spoken ?? r.message
+                return nil
+            }
+            progress.notes.append(isStopped ? "stopped by the user" : "model: \(error)")
+            if isStopped { progress.stoppedMidCall = true }
+            return nil
+        }
+        // Stop or Pause may have arrived while the model was answering: nothing it chose is executed after a Stop.
+        await holdWhilePaused(&progress)
+        if isStopped { progress.notes.append("stopped by the user"); return nil }
+        progress.timeline.modelTimings.append(c.timings)
+        // The call can sit in a queue (one model slot, shared): count back from when it returned.
+        let returned = Date()
+        let queued = returned.timeIntervalSince(t0) - c.timings.totalSeconds
+        if progress.timeline.firstToken == nil {
+            progress.timeline.firstToken = returned.addingTimeInterval(-max(0, c.timings.totalSeconds - c.timings.firstTokenSeconds))
+        }
+        lastQueueWait += max(0, queued)
+        if queued > 0.5 { progress.notes.append(String(format: "model call waited %.1f s for the server", queued)) }
+        progress.steps += 1
+        progress.timeline.actions.append(c.action.jsonString)
+        return c
+    }
+
+    /// Carry out what the model chose: the rules, the safety gate, the action, and what the model is told about it.
+    private func step(_ c: Completion, _ progress: inout Progress, _ rules: inout StepRules) async -> Flow {
+        let action = c.action
+        let screen = effectiveScreen
+
+        switch rules.beforeRunning(action, screen: screen, steps: progress.steps, partlyRead: screenPartlyPushed,
+                                   results: progress.results, spoken: progress.spoken) {
+        case .proceed: break
+        case .finish(let e):
+            progress.end(e, action: action)
+            return .end
+        case .askAgain(let retry):
+            return await askAgain(retry, &progress)
+        }
+
+        switch action {
+        case .press(let r), .setValue(let r, _), .circle(let r), .scroll(_, _, let r?):
+            if let t = screen?.target(ref: r) { lastTargets.append(t) }
+        default: break
+        }
+        if let e = refusal(of: action, screen: screen, spoken: progress.spoken) ?? rules.alreadyOff(action, screen: screen) {
+            progress.end(e, action: action)
+            return .end
+        }
+        guard let approved = await clearance(for: action, screen: screen, &progress) else { return .end }
+
+        if progress.timeline.actionSent == nil { progress.timeline.actionSent = Date() }
+        if screenPartlyPushed, progress.results.isEmpty { progress.notes.append("answered from the first part of the screen") }
+        var r = await perform(action, screen: screen, approved: approved)
+        r = await openedAsFolder(action, r, screen: screen, rules, &progress)
+        rules.ran(action, ok: r.ok, screen: screen)
+        afterAction?(r)
+        progress.results.append(r)
+        if let s = r.spoken { progress.spoken = s }
+        if let e = StepRules.ending(after: r, of: action, spoken: progress.spoken) {
+            progress.end(e, action: action)
+            return .end
+        }
+
+        if isStopped { progress.notes.append("stopped by the user"); return .end }
+        if rules.finishesOnOwnCheck(action, result: r, steps: progress.steps, reply: c.rawText) {
+            await finishOnOwnCheck(r, &progress)
+            return .end
+        }
+        guard await waitForScreen(after: action, ok: r.ok, &progress) else { progress.notes.append("stopped by the user"); return .end }
+        do {
+            let text = (r.ok ? "ok: " : "failed: ") + r.message
+            try await send(Turn(role: .user, kind: .result, text: text), prefill: false)
+        } catch { progress.notes.append("model: \(error)"); return .end }
+        await pushTail(prefill: false)          // later steps see the whole screen
+        await flushScreen(prefill: false)
+        let moved = StepRules.moved(action, from: screen, to: effectiveScreen)
+        if let e = rules.finished(action, ok: r.ok, moved: moved, results: progress.results, maxRetries: config.maxRetries) {
+            progress.end(e, action: action)
+            return .end
+        }
+        return .next
+    }
+
+    private func askAgain(_ retry: StepRules.Retry, _ progress: inout Progress) async -> Flow {
+        progress.notes.append(retry.note)
+        if retry.uncounted { progress.timeline.actions.removeLast(); progress.steps -= 1 }
+        if retry.readRest { await pushTail(prefill: false) }
+        if let tell = retry.tell {
+            do { try await send(Turn(role: .user, kind: .result, text: tell), prefill: false) }
+            catch { progress.notes.append("model: \(error)"); return .end }
+        }
+        return .next
+    }
+
+    /// Limits set from outside (unattended runs and tests) that end the command before the safety gate is asked.
+    private func refusal(of action: Action, screen: ScreenSnapshot?, spoken: String?) -> StepRules.Ending? {
+        if let allowed = frontmostAllowlist {
+            // Raw clicks and keys go to whatever is in front, so the front app must be on the list.
+            // App actions (calendar, mail, music, capture) are scripted and do not depend on focus.
+            let front = Self.frontmostAppName().lowercased()
+            var ok = true
+            switch action {
+            case .press, .setValue, .typeText, .keyCombo, .scroll, .circle: ok = allowed.contains(front)
+            case .openApp(let n), .quitApp(let n): ok = allowed.contains(n.lowercased())
+            default: break
+            }
+            if !ok {
+                return .init(note: "aborted: frontmost app \(front) is not allowed", spoken: spoken,
+                             refusal: "refused: \(front) is in front and is not on the allowed list")
+            }
+        }
+        if let why = actionVeto?(action, screen) {
+            return .init(note: "refused: \(why)", spoken: spoken, refusal: "refused: \(why)")
+        }
+        return nil
+    }
+
+    /// The safety gate, and the user's yes where it asks for one. Returns whether the action was confirmed, or nil
+    /// when it may not run now (blocked, or waiting for a yes): the command is over.
+    private func clearance(for action: Action, screen: ScreenSnapshot?, _ progress: inout Progress) async -> Bool? {
+        let safety = parts.safety
+        await prepareGate?(action, screen)
+        var verdict = safety.check(action, screen: screen)
+        if action.alwaysNeedsConfirmation, verdict == .allow { verdict = .confirm(prompt: "Send this email?") }
+        switch verdict {
+        case .block(let reason):
+            progress.results.append(ActionResult(action: action, ok: false, message: "blocked: \(reason)"))
+            progress.notes.append("blocked: \(reason)")
+            progress.spoken = "I can't do that: \(reason)"
+            return nil
+        case .confirm(let prompt):
+            let yes: Bool
+            if let h = confirmHandler { yes = await h(prompt) } else { yes = await safety.confirm(prompt) }
+            if !yes {
+                if progress.timeline.actionSent == nil { progress.timeline.actionSent = Date() }
+                pendingConfirmation = (action, prompt)
+                progress.results.append(ActionResult(action: action, ok: false, message: "waiting for confirmation: \(prompt)",
+                                                spoken: prompt, needsConfirmation: true))
+                progress.notes.append("needs confirmation")
+                progress.spoken = prompt
+                return nil
+            }
+            return true
+        case .allow: return false
+        }
+    }
+
+    /// The Result of an `open_app` that found no app, after trying the name as a folder (each try passes the gate).
+    private func openedAsFolder(_ action: Action, _ failed: ActionResult, screen: ScreenSnapshot?, _ rules: StepRules,
+                                _ progress: inout Progress) async -> ActionResult {
+        guard let (name, attempts) = rules.folderAttempts(after: failed, of: action) else { return failed }
+        for f in attempts {
+            guard parts.safety.check(f, screen: screen) == .allow else { break }
+            var r = await perform(f, screen: screen)
+            if r.ok {
+                progress.timeline.actions.append(f.jsonString)
+                r.message = "no app called \"\(name)\"; " + r.message
+                return r
+            }
+            if !r.message.hasPrefix("no app called") { break }
+        }
+        return failed
+    }
+
+    /// End on the action's own Result, and write the done the model did not have to say.
+    private func finishOnOwnCheck(_ r: ActionResult, _ progress: inout Progress) async {
+        progress.completed = true
+        if progress.spoken == nil { progress.spoken = PlainReply.sentence(r.message) }
+        progress.notes.append("finished on the action's own check")
+        let done = (try? JSONEncoder().encode(progress.spoken ?? "")).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
+        try? await send(Turn(role: .user, kind: .result, text: "ok: " + r.message), prefill: false)
+        try? await send(Turn(role: .assistant, kind: .action, text: "{\"name\":\"done\",\"arguments\":{\"summary\":\(done)}}"), prefill: false)
+    }
+
+    /// Give the action time to show on screen, and queue what changed for the model. False: Stop arrived before the
+    /// screen did. (A Stop while the screen is still settling lets the step finish; the next one does not start.)
+    private func waitForScreen(after action: Action, ok: Bool, _ progress: inout Progress) async -> Bool {
+        let watcher = parts.watcher
+        // File actions other than reveal/open never change the screen: no need to wait for it.
+        var offScreen = false
+        if case .file(let op, _) = action { offScreen = !["reveal_file", "open_file"].contains(op) }
+        let wait = ok && !offScreen ? changeTimeout : 0.2
+        let delta = await untilStopped { await watcher.waitForChange(timeout: wait) } ?? nil
+        if isStopped { return false }
+        guard let d = delta, !d.isEmpty else { return true }
+        if progress.timeline.changeSeen == nil { progress.timeline.changeSeen = Date() }
+        stateLock.lock()
+        if pending.isEmpty { pending.append(d) }
+        stateLock.unlock()
+        // A page or folder that is still loading reports its first change early. Keep reading until the
+        // screen has been still for a moment, so the next step sees the finished screen, not a half-drawn one.
+        let settleEnd = Date().addingTimeInterval(settleAfterAction)
+        while Date() < settleEnd, !isStopped,
+              let more = await untilStopped({ await watcher.waitForChange(timeout: 0.35) }) ?? nil, !more.isEmpty {
+            stateLock.lock()
+            if pending.isEmpty { pending.append(more) }
+            stateLock.unlock()
+        }
+        return true
     }
 
     /// Seconds a command may work before it is ended (with a reply saying what was done and where it got stuck).
     public var commandTimeLimit: TimeInterval = Double(ProcessInfo.processInfo.environment["VECTOR_COMMAND_SECONDS"] ?? "") ?? 60
-
-    /// "I stopped after 8 steps without finishing. Done so far: …. Where it got stuck: …"
-    static func stuckReply(_ when: String, results: [ActionResult]) -> String {
-        func say(_ r: ActionResult) -> String {
-            let s = (r.spoken ?? r.message).trimmingCharacters(in: CharacterSet(charactersIn: " .\n"))
-            return s.count > 120 ? String(s.prefix(117)) + "..." : s
-        }
-        var out = "I stopped \(when) without finishing."
-        let done = results.filter(\.ok)
-        if done.isEmpty { out += " Nothing was done yet." }
-        else { out += " Done so far: " + done.suffix(3).map(say).joined(separator: "; ") + "." }
-        if let f = results.last(where: { !$0.ok }) { out += " Where it got stuck: " + say(f) + "." }
-        return out
-    }
-
-    /// The command plainly asks for more than one step: "and then", "then", "after that", or "and" / a comma before
-    /// another verb ("open Safari and search for cats").
-    static func asksForMore(_ command: String) -> Bool {
-        let l = " " + command.lowercased().replacingOccurrences(of: ",", with: " , ") + " "
-        if [" then ", " after that ", " afterwards ", " also "].contains(where: l.contains) { return true }
-        let verbs: Set<String> = ["open", "play", "close", "quit", "type", "search", "go", "click", "press", "send", "write",
-                                  "make", "create", "move", "rename", "copy", "delete", "trash", "save", "add", "show", "find",
-                                  "read", "reply", "attach", "put", "start", "pause", "stop", "scroll", "select", "run", "tell",
-                                  "set", "change", "turn", "like", "subscribe", "email", "mail", "text", "call", "look", "check",
-                                  "switch", "edit", "replace", "paste", "enter", "submit", "watch", "listen", "schedule", "book"]
-        let w = l.split(separator: " ").map(String.init)
-        return zip(w, w.dropFirst()).contains { ($0 == "and" || $0 == ",") && verbs.contains($1) }
-    }
-
-    /// The command asks to turn something off or take it back ("unlike", "remove my like", "turn off", "uncheck").
-    static func asksOff(_ command: String) -> Bool {
-        command.lowercased().range(of: #"\b(un(like|check|tick|follow|star|pin|select)\w*|remove|undo|take back|turn off|switch off|disable)\b"#,
-                                   options: .regularExpression) != nil
-    }
-
-    /// The label of what a press or web_click acts on.
-    static func clickLabel(_ action: Action, _ screen: ScreenSnapshot?) -> String? {
-        switch action {
-        case .press(let r): return screen?.target(ref: r)?.label
-        case .web(let op, let a) where op == "web_click": return a["text"]?.stringValue
-        default: return nil
-        }
-    }
-
-    /// The command names this label: a word (not a filler) in both, or one the start of the other ("subscribe" and
-    /// "Subscribe to X", "pause" and "Pause (k)").
-    static func names(_ command: String, _ label: String) -> Bool {
-        let skip: Set<String> = ["the", "this", "that", "and", "then", "click", "press", "tap", "hit", "button", "open", "please",
-                                 "can", "you", "lara", "one", "for", "with", "into", "from", "screen",
-                                 "to", "it", "me", "my", "of", "in", "on", "an", "at", "is", "or", "be"]
-        func words(_ s: String) -> [String] {
-            s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count >= 2 && !skip.contains($0) }
-        }
-        let l = words(label)
-        return words(command).contains { c in l.contains { $0 == c || ($0.count >= 4 && c.count >= 4 && ($0.hasPrefix(c) || c.hasPrefix($0))) } }
-    }
-
-    /// The command asks for more than one of something ("open two new tabs", "new terminal twice").
-    static func asksForSeveral(_ command: String) -> Bool {
-        let many: Set<String> = ["two", "three", "four", "five", "six", "2", "3", "4", "5", "6", "both", "twice", "times", "several", "more"]
-        return !many.isDisjoint(with: command.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))
-    }
-
-    /// "open the terminal and then type ls" -> "open the terminal": a step the command puts before its typing.
-    static func stepBeforeTyping(_ command: String) -> String? {
-        let p = #"^(?:(?:okay|ok|so|hey|please|now|um|uh|can you|could you|would you|will you)[\s,]+)*"#
-            + #"((?:open|go to|switch to|show|focus|click|select|bring up|launch|start)\b.*?)[\s,]+(?:and then|then|and)\s+type\b"#
-        let l = command.lowercased()
-        guard let m = try? NSRegularExpression(pattern: p).firstMatch(in: l, range: NSRange(l.startIndex..., in: l)),
-              let r = Range(m.range(at: 1), in: l) else { return nil }
-        return String(l[r])
-    }
-
-    /// "Open Helix and VS Code" without "Helix" -> "vs code": what the command names besides the thing it opens.
-    static func otherWords(_ command: String, without name: String) -> String {
-        let skip: Set<String> = ["open", "launch", "start", "the", "a", "my", "project", "folder", "and", "in", "with", "inside",
-                                 "using", "on", "please", "can", "could", "would", "you", "lara", "then", "up", "app", "now",
-                                 "um", "uh", "okay", "ok", "hey", "it", "for", "me"]
-        func words(_ s: String) -> [String] { s.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init) }
-        let own = Set(words(name))
-        return words(command).filter { !own.contains($0) && !skip.contains($0) }.joined(separator: " ")
-    }
-
-    /// "pressed shift+cmd+b" -> "Pressed ⇧⌘B."; "pressed Preview Documentation (accessibility press)" -> "Pressed
-    /// Preview Documentation.". Nil for anything that is not a plain key or press.
-    static func pressedReply(_ r: ActionResult) -> String? {
-        guard r.ok else { return nil }
-        switch r.action {
-        case .keyCombo:
-            guard r.message.hasPrefix("pressed ") else { return nil }
-            let sym = ["fn": "fn ", "ctrl": "⌃", "alt": "⌥", "shift": "⇧", "cmd": "⌘"]
-            let combos = r.message.dropFirst(8).components(separatedBy: ", ").map { c -> String in
-                let p = c.components(separatedBy: "+")
-                guard p.count > 1, let key = p.last, !key.isEmpty else { return c.count == 1 ? c.uppercased() : c }
-                return p.dropLast().map { sym[$0] ?? $0 }.joined() + (key.count == 1 ? key.uppercased() : key)
-            }
-            return "Pressed " + combos.joined(separator: ", ") + "."
-        case .press:
-            guard r.message.hasPrefix("pressed ") || r.message.hasPrefix("selected ") else { return nil }
-            // "pressed Button "Pause (k)" [167] (accessibility press)" -> "Pressed "Pause"." : no role, no ref.
-            let plain = r.message.replacingOccurrences(of: #"^(\w+) \w+ (?=")"#, with: "$1 ", options: .regularExpression)
-                .replacingOccurrences(of: #"\s*\[\d+\]"#, with: "", options: .regularExpression)
-            return sentence(plain)
-        default:
-            return nil
-        }
-    }
-
-    /// An executor's Result as a short sentence: "Opened YouTube (https://www.youtube.com/) in Google Chrome" ->
-    /// "Opened YouTube in Google Chrome."
-    static func sentence(_ message: String) -> String {
-        var s = message.replacingOccurrences(of: #"\s*\([^()]*\)"#, with: "", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        if let f = s.first { s = f.uppercased() + s.dropFirst() }
-        if let l = s.last, !".!?".contains(l) { s += "." }
-        return s
-    }
 
     /// Name of the app that is in front right now.
     public static func frontmostAppName() -> String {

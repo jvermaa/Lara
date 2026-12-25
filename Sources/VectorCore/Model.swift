@@ -55,6 +55,23 @@ public protocol ModelSession: AnyObject {
     func complete(grammar: String?, maxTokens: Int) async throws -> Completion
     /// Drop the log, keep the cached prefix.
     func reset() async throws
+
+    /// True when this turn should be preceded by a reset (it would overflow the context).
+    func needsReset(before turn: Turn) -> Bool
+    /// Reset in the middle of a command: the command and its steps are kept.
+    func resetKeepingCommand() async throws
+    /// Returns when the model has finished reading everything pushed so far.
+    func waitForModelIdle() async
+    /// Drop the background pushes not started yet (returns once the piece in flight is done).
+    func cancelBackgroundPush() async
+}
+
+/// For sessions with no context limit of their own and no background pushes (mocks).
+public extension ModelSession {
+    func needsReset(before turn: Turn) -> Bool { false }
+    func resetKeepingCommand() async throws { try await reset() }
+    func waitForModelIdle() async {}
+    func cancelBackgroundPush() async {}
 }
 
 /// Owns the llama-server child process (127.0.0.1 only).

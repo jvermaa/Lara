@@ -306,6 +306,10 @@ public final class LlamaSession: ModelSession, @unchecked Sendable {
         }
     }
 
+    public func resetKeepingCommand() async throws { try await reset(keepingCommand: true) }
+    public func waitForModelIdle() async { await waitForPrefill() }
+    public func cancelBackgroundPush() async { _ = await cancelBackgroundAppend() }
+
     // MARK: conveniences
 
     /// Grammar-constrained reply limited to the refs on screen now (nil = any ref).
