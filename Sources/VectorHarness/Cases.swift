@@ -1,5 +1,6 @@
 import Foundation
 import VectorCore
+import VectorKit
 
 /// One live command with a checkable outcome.
 public struct LiveCase: @unchecked Sendable {

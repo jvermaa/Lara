@@ -76,7 +76,9 @@ These are the conventions the code already follows.
 
 - **Module boundaries.** Each workstream module (`VectorModel`, `VectorScreen`, `VectorActions`, `VectorApps`,
   `VectorSafety`, `VectorVoice`, `VectorBrowser`, `VectorGrounding`, `VectorOverlay`) depends only on `VectorCore`.
-  `VectorKit` wires them together. Change `VectorCore` with care, since every module sees it.
+  `VectorKit` wires them together, except `VectorOverlay`, which only the menu bar app links. `VectorHarness` (exit-test
+  suites, sim, fixtures) sits on `VectorKit` and is linked by the `vector` tool and tests, never by the app. Change
+  `VectorCore` with care, since every module sees it.
 - **Swift 5 language mode** on every target (tools version 6.0). No new package dependencies without discussion; the
   core builds with networking off.
 - **Plain words.** Result messages, replies and log lines are short, specific sentences a person can act on, such as

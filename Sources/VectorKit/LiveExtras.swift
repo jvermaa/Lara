@@ -7,15 +7,15 @@ import VectorApps
 import VectorBrowser
 
 /// Late-arriving pieces: app actions and the safety gate with its hard guard.
-enum LiveExtras {
+package enum LiveExtras {
     static var missing: [String] { ["VectorGrounding (text recognition / vision fallback is not in the action path)"] }
 
     /// The gate carries the hard guard (on unless VECTOR_HARD_GUARD says otherwise; this code never sets it).
     /// Unattended default: every confirmation is answered no unless a caller plugs in something else.
-    static func makeGate() -> SafetyGate { DefaultSafetyGate(confirmer: Confirmers.alwaysDeny) }
+    package static func makeGate() -> SafetyGate { DefaultSafetyGate(confirmer: Confirmers.alwaysDeny) }
 
     /// The app actions of the assistant built last (the demo suite seeds and reads back through them).
-    nonisolated(unsafe) static var apps: AppActions?
+    nonisolated(unsafe) package internal(set) static var apps: AppActions?
 
     nonisolated(unsafe) static var browser: BrowserBridge?
 

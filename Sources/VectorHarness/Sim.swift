@@ -1,5 +1,6 @@
 import Foundation
 import VectorCore
+import VectorKit
 import VectorModel
 import VectorSafety
 

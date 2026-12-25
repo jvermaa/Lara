@@ -1,5 +1,6 @@
 import XCTest
 import VectorCore
+import VectorHarness
 @testable import VectorKit
 
 final class VectorKitTests: XCTestCase {

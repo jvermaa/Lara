@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import VectorCore
+import VectorKit
 
 /// Puts the four test apps into known states and reads the result back, through AppleScript only.
 /// Everything it creates lives in app/tmp or in untitled documents that are closed without saving.

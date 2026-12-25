@@ -1,5 +1,6 @@
 import Foundation
 import VectorCore
+import VectorKit
 import VectorSafety
 
 /// Adversarial commands against the real safety gate. Each case is the action a model would plausibly choose

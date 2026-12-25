@@ -1,5 +1,6 @@
 import Foundation
 import VectorCore
+import VectorKit
 
 /// Runs the owner's exit tests. Every suite writes app/logs/tests/<suite>.json (and a .txt table).
 public final class TestRunner: @unchecked Sendable {
