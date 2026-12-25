@@ -1,6 +1,7 @@
 import Foundation
 import EventKit
 import VectorCore
+import VectorKit
 import VectorApps
 
 /// The beats of app/DEMO.md, five times in a row. Mail must stop at a draft: nothing may appear in Sent or the outbox.
