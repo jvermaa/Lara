@@ -23,7 +23,7 @@ jobs:
         # Lara finds its paths from a folder named app/, so the checkout goes there.
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: app
 
