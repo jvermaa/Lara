@@ -11,7 +11,7 @@ public final class MusicActions: ActionExecutor {
 
     /// .auto: Apple Music when a local playlist matches, else Spotify; a name ending in "on spotify" forces Spotify.
     public var provider: Provider
-    let script = ScriptRunner(timeout: 20)
+    package var script = ScriptRunner(timeout: 20)
 
     public init(provider: Provider = .auto) { self.provider = provider }
 

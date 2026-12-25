@@ -43,13 +43,7 @@ jobs:
       - name: Build
         run: swift build --disable-index-store
 
-      # Offline tests only. Tests that need the real screen, microphone or model skip themselves unless
-      # VECTOR_LIVE=1 (never set here). The ones skipped below need audio output, speech voices or a downloaded
-      # speech model, which a hosted runner does not have.
+      # The tests need no real app, model, microphone or speech model. The one push-to-talk check by hand skips
+      # itself unless scripts/listen.sh asks for it.
       - name: Test
-        run: >
-          swift test --disable-index-store
-          --skip SystemSpeakerTests
-          --skip ParakeetTranscriberTests
-          --skip GroundingEvalTests
-          --skip testReadSayFile
+        run: swift test --disable-index-store

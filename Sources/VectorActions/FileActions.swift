@@ -18,6 +18,12 @@ public final class FileActionExecutor: ActionExecutor {
     public var readCap = 2000
     public var listCap = 40
     public var findCap = 15
+    /// Moves a file to the Trash and says where it went. Tests point this at a folder of their own.
+    package var trash: (URL) throws -> URL? = { u in
+        var out: NSURL?
+        try FileManager.default.trashItem(at: u, resultingItemURL: &out)
+        return out as URL?
+    }
 
     public init(config: VectorConfig = .fromEnvironment(), gate: SafetyGate? = nil, places: PlaceResolver? = nil) {
         self.places = places ?? PlaceResolver(root: PlaceResolver.standardRoot(config: config))
@@ -184,10 +190,9 @@ public final class FileActionExecutor: ActionExecutor {
             if src.path == home || PlaceResolver.places.contains(where: { !$0.folder.isEmpty && places.base($0.folder).path == src.path }) {
                 throw FileOpError("\(say(src)) is a main folder; I won't move it to the Trash")
             }
-            var out: NSURL?
-            try fm.trashItem(at: src, resultingItemURL: &out)
+            let out = try trash(src)
             return ("moved \(say(src)) to the Trash (it can be put back from there)",
-                    "Moved \(src.lastPathComponent) to the Trash.", (out as URL?)?.path)
+                    "Moved \(src.lastPathComponent) to the Trash.", out?.path)
 
         case "reveal_file":
             let u = try existing(try need(a, "path"))
