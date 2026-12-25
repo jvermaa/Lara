@@ -146,16 +146,7 @@ public struct SafetyPolicy: Sendable {
         return nil
     }
 
-    static func tokens(_ s: String) -> [String] {
-        var spaced = ""
-        var prevLower = false
-        for ch in s {
-            if ch.isUppercase && prevLower { spaced.append(" ") }
-            prevLower = ch.isLowercase || ch.isNumber
-            spaced.append(ch)
-        }
-        return spaced.lowercased().split { !($0.isLetter || $0.isNumber) }.map(String.init)
-    }
+    static func tokens(_ s: String) -> [String] { WebVisit.words(s) }
 
     private static func contains(_ words: [String], sequence: [String]) -> Bool {
         guard !sequence.isEmpty, words.count >= sequence.count else { return false }
