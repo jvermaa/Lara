@@ -1,4 +1,5 @@
 import Foundation
+import VectorActions
 import VectorCore
 
 /// The answer the owner sees in the HUD and hears: the assistant's reply, with safety and error wording turned into
@@ -8,6 +9,8 @@ public enum PlainReply {
     public static func text(for o: CommandOutcome) -> String {
         if let s = o.spoken?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty {
             if s.hasPrefix("I stopped ") { return s }      // the assistant's own summary of a command that ran out of steps or time
+            // Quotes the typed text, whose words must not be read as a refusal.
+            if s.hasPrefix(UIActionExecutor.unconfirmedTyping + " \"") { return s }
             return plain(s, failure: !o.completed)
         }
         if !o.completed {

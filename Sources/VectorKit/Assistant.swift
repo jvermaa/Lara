@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import VectorActions
 import VectorCore
 
 /// The pieces the assistant is built from. Every field is a VectorCore protocol,
@@ -59,8 +60,6 @@ public final class Assistant: @unchecked Sendable {
     public var confirmHandler: ((String) async -> Bool)?
     /// Test hook: return a reason to refuse an action before it runs (e.g. "navigate only" in System Settings).
     public var actionVeto: ((Action, ScreenSnapshot?) -> String?)?
-    /// Say replies aloud through the speaker.
-    public var speakReplies = false
     /// Seconds to wait for the screen to change after an action.
     public var changeTimeout: TimeInterval = 1.0
     /// Runs the executor with the command known to it (the live wiring sets the executor's task-local command,
@@ -354,9 +353,6 @@ public final class Assistant: @unchecked Sendable {
     public var stackBackgroundPushes = ProcessInfo.processInfo.environment["VECTOR_STACK_PUSHES"] == "1"
     private var tail: ScreenDelta?
     private var tailID = 0
-    public private(set) var headFirstPushes = 0
-    public private(set) var answeredFromHead = 0
-    public private(set) var secondRounds = 0
 
     /// True while the second part of the current screen has not been sent to the model yet.
     public var screenPartlyPushed: Bool { stateLock.lock(); defer { stateLock.unlock() }; return tail != nil }
@@ -415,7 +411,6 @@ public final class Assistant: @unchecked Sendable {
 
     /// Process id of the app in front right now (live wiring only).
     public var frontPID: (() -> pid_t?)?
-    public private(set) var skippedStalePushes = 0
 
     /// Lists such as the System Settings sidebar report every entry twice: a Row and, inside it, a Button with the
     /// same name. The model only needs one line per entry (the Row; the executor finds the button inside it), which
@@ -434,7 +429,7 @@ public final class Assistant: @unchecked Sendable {
     }
 
     /// Push whatever changed on screen into the session. Runs on the serial queue only.
-    private func flushScreen(prefill: Bool, as kind: Turn.Kind = .delta) async {
+    private func flushScreen(prefill: Bool) async {
         // The model cannot be interrupted while it reads a background push. So never stack one behind another:
         // wait for the one in progress, then send only what is in front by then (apps passed through on the way
         // are skipped below instead of each costing the next command its reading time).
@@ -464,7 +459,6 @@ public final class Assistant: @unchecked Sendable {
                 // keeps showing the last app then, and that is the screen the command will be about.)
                 if prefill, let front = frontPID?(), let pid = snap.pid, pid > 0, front != pid, front != getpid() {
                     screenSent = false
-                    skippedStalePushes += 1
                     return
                 }
                 extra = nil
@@ -493,7 +487,6 @@ public final class Assistant: @unchecked Sendable {
                 try await send(turn, prefill: prefill)
                 screenSent = true
                 if let held {
-                    headFirstPushes += 1
                     stateLock.lock(); tail = held; tailID += 1; let id = tailID; stateLock.unlock()
                     // The rest follows once the model has read the first part and half a second has passed
                     // without a command; a command in between is answered from the first part.
@@ -513,7 +506,7 @@ public final class Assistant: @unchecked Sendable {
             } else {
                 for var d in deltas where !d.isEmpty {
                     d.added = Self.slim(d.added); d.removed = Self.slim(d.removed); d.changed = Self.slim(d.changed)
-                    try await send(Turn(role: .user, kind: kind, text: d.compactText), prefill: prefill)
+                    try await send(Turn(role: .user, kind: .delta, text: d.compactText), prefill: prefill)
                 }
                 if deltas.isEmpty { return }
             }
@@ -588,24 +581,6 @@ public final class Assistant: @unchecked Sendable {
         }
     }
 
-    /// Run samples from push-to-talk (16 kHz mono).
-    public func runAudio(samples: [Float], sampleRate: Double = 16000, speechEnd: Date = Date()) async -> CommandOutcome {
-        guard let tr = parts.transcriber else {
-            return failed(command: "", source: "voice", speechEnd: speechEnd, note: "no transcriber available")
-        }
-        do {
-            let transcript = try await tr.transcribe(samples: samples, sampleRate: sampleRate)
-            lastTranscript = transcript
-            let text = transcript.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else {
-                return failed(command: "", source: "voice", speechEnd: speechEnd, note: "empty transcript")
-            }
-            return await run(command: text, source: "voice", speechEnd: speechEnd, transcriptReady: Date(), maxSteps: nil)
-        } catch {
-            return failed(command: "", source: "voice", speechEnd: speechEnd, note: "transcribe: \(error)")
-        }
-    }
-
     private func failed(command: String, source: String, speechEnd: Date, note: String) -> CommandOutcome {
         var tl = CommandTimeline(command: command, source: source, app: parts.watcher.current?.appName)
         tl.speechEnd = speechEnd; tl.ok = false; tl.note = note
@@ -641,7 +616,6 @@ public final class Assistant: @unchecked Sendable {
             parts.logger.log(tl)
             commandInFlight = nil
             if isStopped, let at = stopRequestedAt, at >= (tl.speechEnd ?? .distantPast) { lastStopLatency = Date().timeIntervalSince(at) }
-            if speakReplies, let s = spoken, let sp = parts.speaker { Task { await sp.speak(s) } }
             // Near the context limit: reset now, while the owner reads the reply, instead of in the middle of the next
             // command (a mid-command reset re-read the prefix and held a model call 9.7 s).
             if parts.session.tokensUsed > config.resetAtTokens - 4000 {
@@ -672,6 +646,7 @@ public final class Assistant: @unchecked Sendable {
                 tl.actionSent = Date()
                 let r = await perform(p.action, screen: effectiveScreen, approved: true)
                 results.append(r); steps = 1; completed = r.ok; spoken = r.spoken ?? r.message
+                if Self.isUnconfirmedTyping(r) { completed = false; notes.append(r.message) }
                 return finish()
             }
             if Self.noWords.contains(plain) {
@@ -708,6 +683,7 @@ public final class Assistant: @unchecked Sendable {
         // A command ends within `commandTimeLimit` seconds of work (time held by the user's Pause not counted).
         var deadline = Date().addingTimeInterval(commandTimeLimit)
         var timedOut = false
+        var unconfirmed = false
         loop: while steps < limit {
             if isStopped { notes.append("stopped by the user"); break }
             while isPaused && !isStopped { try? await Task.sleep(nanoseconds: 50_000_000); deadline += 0.05 }   // Pause: hold until Resume or Stop
@@ -764,7 +740,6 @@ public final class Assistant: @unchecked Sendable {
             case .noMatch(let reason):
                 if screenPartlyPushed, results.isEmpty {
                     // Nothing fitting in the first part of the screen: give the model the rest and ask again.
-                    secondRounds += 1
                     notes.append("asked again after the rest of the screen was read")
                     tl.actions.removeLast(); steps -= 1
                     await pushTail(prefill: false)
@@ -816,7 +791,6 @@ public final class Assistant: @unchecked Sendable {
             // Only the first part of the screen is read and the press is on a control the command does not name: read
             // the rest before pressing ("click the disabled button" pressed Chrome's "Move" from the toolbar).
             if screenPartlyPushed, results.isEmpty, let label = Self.clickLabel(action, screen), !Self.names(command, label) {
-                secondRounds += 1
                 notes.append("read the rest of the screen before pressing \"\(label)\"")
                 await pushTail(prefill: false)
                 do {
@@ -887,7 +861,7 @@ public final class Assistant: @unchecked Sendable {
             }
 
             if tl.actionSent == nil { tl.actionSent = Date() }
-            if screenPartlyPushed, results.isEmpty { answeredFromHead += 1; notes.append("answered from the first part of the screen") }
+            if screenPartlyPushed, results.isEmpty { notes.append("answered from the first part of the screen") }
             var r = await perform(action, screen: screen, approved: approved)
             // "Open Helix and VS Code": Helix is a project folder, not an app. Open the folder, in the app the command
             // names when it names one.
@@ -913,6 +887,8 @@ public final class Assistant: @unchecked Sendable {
             if let s = r.spoken { spoken = s }
             // A quit that did not finish ends the command as it is: an unsaved-changes question is the owner's.
             if !r.ok, r.message.contains("to quit, but it is still open") { spoken = "I " + r.message + "."; break }
+            // Typed text not seen arriving ends the command: never reported as done, never typed a second time.
+            if Self.isUnconfirmedTyping(r) { unconfirmed = true; notes.append(r.message); spoken = r.message; break }
             // A file change the limits refused ends the command, like a gate block: the next try was the same edit on
             // another file of that name (a blocked edit of the project open in VS Code went to ~/Desktop's copy).
             if r.isBlocked, case .file = action {
@@ -988,11 +964,17 @@ public final class Assistant: @unchecked Sendable {
         if timedOut {
             notes.append(String(format: "time limit (%.0f s) reached", commandTimeLimit))
             spoken = Self.stuckReply(String(format: "after %.0f seconds", commandTimeLimit), results: results)
-        } else if steps >= limit && !completed {
+        } else if steps >= limit && !completed && !unconfirmed {
             notes.append("step limit (\(limit)) reached")
             spoken = Self.stuckReply("after \(limit) steps", results: results)
         }
         return finish()
+    }
+
+    /// The executor posted the text but did not see it on screen (its result is still `ok`).
+    static func isUnconfirmedTyping(_ r: ActionResult) -> Bool {
+        if case .typeText = r.action { return r.message.hasPrefix(UIActionExecutor.unconfirmedTyping) }
+        return false
     }
 
     /// Seconds a command may work before it is ended (with a reply saying what was done and where it got stuck).

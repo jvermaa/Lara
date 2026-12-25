@@ -208,7 +208,6 @@ final class AssistantController {
         loading("Lara starting: loading the model…")
         do {
             let a = try Assistant.live(config: config, voice: true)
-            a.speakReplies = false                       // the app speaks, so Stop can cut it off
             a.confirmHandler = { [weak self] prompt in
                 Overlay.shared.hudSet(stage: .confirming)
                 self?.log("confirm? \(prompt)")

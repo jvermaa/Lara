@@ -12,8 +12,6 @@ public final class BrowserActionExecutor: ActionExecutor {
     /// nil means always refuse.
     public var confirmSubmit: ((String) async -> Bool)?
     public var timeout: TimeInterval = 2.5
-    /// One scroll "amount" in CSS pixels for `scroll` without a ref.
-    public var scrollStep = 300
 
     public init(source: BrowserTargetSource, confirmSubmit: ((String) async -> Bool)? = nil) {
         self.source = source

@@ -121,7 +121,6 @@ public final class LlamaSession: ModelSession, @unchecked Sendable {
     private var _resets = 0
     private var _forcedResets = 0
     private var pushEpoch = 0
-    private var _pushCancels = 0
 
     /// - profile: stable facts about the user; part of the fixed prefix.
     /// - server: if given, it is (re)started when a call finds nothing listening.
@@ -225,20 +224,14 @@ public final class LlamaSession: ModelSession, @unchecked Sendable {
 
     /// Stop background pushes: the pieces not yet started are dropped, and this returns once the piece in
     /// flight (at most `backgroundChunkBytes`) has finished. Everything the server evaluated stays cached and
-    /// counted; the rest stays in the log and goes out with the next `complete`, or with `resumeBackgroundAppend()`.
+    /// counted; the rest stays in the log and goes out with the next `complete`.
     /// (The server cannot stop inside a piece: it finishes the batch it is decoding before it sees a cancel.)
     @discardableResult
     public func cancelBackgroundAppend() async -> BackgroundAppendState {
-        let t: Task<Void, Never>? = lock.withLock { pushEpoch += 1; _pushCancels += 1; return tail }
+        let t: Task<Void, Never>? = lock.withLock { pushEpoch += 1; return tail }
         await t?.value
         return backgroundAppendState
     }
-
-    /// Push whatever the server does not have yet, in the background (after a cancel, or a failed push).
-    public func resumeBackgroundAppend() { enqueueBackgroundPush() }
-
-    /// Calls to `cancelBackgroundAppend()`.
-    public var backgroundCancelCount: Int { lock.withLock { _pushCancels } }
 
     private func enqueueBackgroundPush() {
         let epoch = lock.withLock { pushEpoch }

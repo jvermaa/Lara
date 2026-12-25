@@ -5,6 +5,11 @@ All notable changes to Lara are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- When typed text cannot be confirmed on screen, the command now ends with "I typed X but couldn't confirm it
+  appeared". It is not reported as done, and the text is not typed a second time.
+
 ## [0.1.0] - 2026-12-21
 
 First public release.

@@ -4,57 +4,6 @@ import CoreGraphics
 import VectorCore
 @testable import VectorActions
 
-final class MockSession: ModelSession {
-    var prefix = "PREFIX"
-    var tokensUsed = 0
-    var contextLimit = 16384
-    var needsReset = false
-    var turns: [Turn] = []
-    var prefills: [Bool] = []
-    var replies: [Result<Action, Error>] = []
-    var resets = 0
-    var completions = 0
-
-    init(_ replies: [Action]) { self.replies = replies.map { .success($0) } }
-    init(results: [Result<Action, Error>]) { self.replies = results }
-
-    func warmUp() async throws -> StageTimings { StageTimings() }
-    func appendTurn(_ turn: Turn, prefill: Bool) async throws { turns.append(turn); prefills.append(prefill) }
-    func complete(grammar: String?, maxTokens: Int) async throws -> Completion {
-        completions += 1
-        let next = replies.isEmpty ? .success(.done(summary: "out of script")) : replies.removeFirst()
-        switch next {
-        case .success(let a):
-            turns.append(Turn(role: .assistant, kind: .action, text: a.jsonString))
-            return Completion(action: a, rawText: a.jsonString,
-                              timings: StageTimings(newTokens: 20, outputTokens: 12, firstTokenSeconds: 0.01, totalSeconds: 0.05))
-        case .failure(let e): throw e
-        }
-    }
-    func reset() async throws { resets += 1; turns.removeAll(); needsReset = false }
-
-    func texts(_ kind: Turn.Kind) -> [String] { turns.filter { $0.kind == kind }.map(\.text) }
-}
-
-final class MockWatcher: ScreenWatcher {
-    var current: ScreenSnapshot?
-    var pending: [ScreenDelta] = []
-    var waits = 0
-    init(_ s: ScreenSnapshot?) { current = s }
-    func start(onChange: @escaping (ScreenDelta) -> Void) throws {}
-    func stop() {}
-    func refresh() async throws -> ScreenDelta { ScreenDelta(appName: current?.appName ?? "", windowTitle: current?.windowTitle ?? "") }
-    func waitForChange(timeout: TimeInterval) async -> ScreenDelta? {
-        waits += 1
-        return pending.isEmpty ? nil : pending.removeFirst()
-    }
-    /// Simulate the screen reacting: new snapshot plus the delta the watcher would report.
-    func react(to new: ScreenSnapshot) {
-        if let old = current { pending.append(ScreenDiff.delta(from: old, to: new)) }
-        current = new
-    }
-}
-
 final class MockExecutor: ActionExecutor {
     var handled: (Action) -> Bool = { _ in true }
     var handler: (Action) -> ActionResult = { ActionResult(action: $0, ok: true, message: "did \($0.name)") }
